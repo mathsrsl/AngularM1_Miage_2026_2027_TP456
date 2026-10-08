@@ -1,0 +1,38 @@
+<section class="card">
+  <h1>Mon profil</h1>
+
+  @if (loading()) {
+    <p>Chargement du profil…</p>
+  }
+
+  @if (auth.currentUser(); as user) {
+    <p>
+      <b>{{ user.name }}</b><br />
+      {{ user.email }}<br />
+      Membre depuis {{ user.createdAt.slice(0, 10) }}
+    </p>
+
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <label>
+        Nouveau nom
+        <input formControlName="name" />
+      </label>
+      @if (form.controls.name.touched && form.controls.name.errors) {
+        @if (form.controls.name.errors['required']) {
+          <p class="error">Le nom ne peut pas être vide.</p>
+        }
+      }
+      <button type="submit" [disabled]="saving()">
+        @if (saving()) { Enregistrement… } @else { Enregistrer }
+      </button>
+    </form>
+
+    @if (success()) {
+      <p class="success">{{ success() }}</p>
+    }
+  }
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+</section>
