@@ -21,6 +21,20 @@ test("health sans dépendre de MongoDB", async () => {
   assert.equal((await r.json()).status, "ok");
 });
 
+test("la route de changement de mot de passe est enregistrée et protégée", async () => {
+  const response = await fetch(`${base}/api/users/me/password`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      currentPassword: "ancien-inconnu",
+      newPassword: "nouveau-mot-de-passe",
+    }),
+  });
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { message: "Authentification requise" });
+});
+
 test("schémas Mongoose et relation", () => {
   const u = new User({
     name: "Test",
@@ -40,4 +54,19 @@ test("schémas Mongoose et relation", () => {
   
   assert.equal(t.title, "Blues");
   assert.equal(Track.schema.path("ownerId").options.ref, "User");
+});
+
+test("le mot de passe est haché lors d'une modification et le nouveau est vérifiable", async () => {
+  const user = new User({
+    name: "Test",
+    email: "test@example.com",
+    password: "ancien-mot-de-passe",
+  });
+  await user.validate();
+  user.password = "nouveau-mot-de-passe";
+  await user.validate();
+
+  assert.notEqual(user.passwordHash, "nouveau-mot-de-passe");
+  assert.equal(await user.verifyPassword("nouveau-mot-de-passe"), true);
+  assert.equal(await user.verifyPassword("ancien-mot-de-passe"), false);
 });

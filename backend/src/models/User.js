@@ -36,9 +36,10 @@ schema.virtual("password").set(function (value) {
  * original ne doit jamais être écrit dans la base ni dans les logs.
  */
 schema.pre("validate", async function () {
-  if (this.isNew && this._plainPassword) {
+  if (this._plainPassword) {
     console.debug(`[user-model] Hachage du mot de passe pour ${this.email}`);
     this.passwordHash = await bcrypt.hash(this._plainPassword, 10);
+    this._plainPassword = undefined;
   }
 });
 

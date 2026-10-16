@@ -56,4 +56,19 @@ describe('authInterceptor', () => {
 
     req.flush([]);
   });
+
+  it('ne déconnecte pas la session si le mot de passe actuel est refusé', () => {
+    authService.token.set('fake-token-abc');
+    let status = 0;
+
+    http.put('/api/users/me/password', {}).subscribe({
+      error: (error: { status: number }) => status = error.status,
+    });
+
+    const req = httpTesting.expectOne('/api/users/me/password');
+    req.flush({ message: "L'ancien mot de passe est incorrect" }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(status).toBe(401);
+    expect(authService.token()).toBe('fake-token-abc');
+  });
 });

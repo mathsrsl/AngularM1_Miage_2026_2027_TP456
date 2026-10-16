@@ -22,6 +22,20 @@ export class ProfilePageComponent implements OnInit {
     }),
   });
 
+  readonly passwordForm = new FormGroup({
+    currentPassword: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
+    newPassword: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(8)],
+    }),
+  });
+  readonly passwordSaving = signal(false);
+  readonly passwordSuccess = signal('');
+  readonly passwordError = signal('');
+
   ngOnInit(): void {
     this.load();
   }
@@ -62,6 +76,35 @@ export class ProfilePageComponent implements OnInit {
       error: () => {
         this.saving.set(false);
         this.error.set('Impossible de sauvegarder les modifications.');
+      },
+    });
+  }
+
+  changePassword(): void {
+    if (this.passwordForm.invalid) {
+      this.passwordForm.markAllAsTouched();
+      return;
+    }
+
+    const { currentPassword, newPassword } = this.passwordForm.getRawValue();
+    this.passwordSaving.set(true);
+    this.passwordSuccess.set('');
+    this.passwordError.set('');
+
+    this.auth.changePassword(currentPassword, newPassword).subscribe({
+      next: () => {
+        this.passwordSaving.set(false);
+        this.passwordForm.reset();
+        this.passwordSuccess.set('Mot de passe modifié avec succès.');
+      },
+      error: (error: { status?: number; error?: { message?: string } }) => {
+        this.passwordSaving.set(false);
+        this.passwordError.set(
+          error.status === 401 &&
+            error.error?.message === "L'ancien mot de passe est incorrect"
+            ? "L'ancien mot de passe est incorrect."
+            : 'Impossible de modifier le mot de passe.',
+        );
       },
     });
   }

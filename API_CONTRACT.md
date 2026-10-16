@@ -11,6 +11,7 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | POST | `/auth/login` | `{email,password}` | `200 {token,user}` |
 | GET | `/users/me` | JWT | `200 User` |
 | PUT | `/users/me` | `{name}` + JWT | `200 User` |
+| PUT | `/users/me/password` | `{currentPassword,newPassword}` + JWT ; nouveau mot de passe : 8 caractères minimum | `204` ; `400` données invalides ; `401` ancien mot de passe incorrect ou authentification invalide ; `404` utilisateur absent |
 | GET | `/tracks?page=1&limit=5` | JWT | `Page<Track>` |
 | POST | `/tracks` | multipart : `audio`, `title` | `201 Track` |
 | GET | `/tracks/:id/audio` | JWT | flux audio |

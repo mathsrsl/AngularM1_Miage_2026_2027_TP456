@@ -5,7 +5,7 @@ Les identifiants entre crochets renvoient aux fonctionnalités de `SPECIFICATION
 ## Backend
 
 - [ ] [U7] Étendre User avec avatar et biographie ; normaliser l'e-mail et garantir que les profils publics n'exposent pas l'e-mail.
-- [ ] [U6] Ajouter/compléter validation et route de changement de mot de passe `PUT /users/me/password`.
+- [x] [U6] Ajouter/compléter validation et route de changement de mot de passe `PUT /users/me/password`.
 - [ ] [U7] Ajouter upload d'avatar (PNG/JPEG/WebP, 2 Mo) via `PUT /users/me/avatar`.
 - [ ] [U9] Ajouter recherche paginée d'utilisateurs par nom `GET /users?q=&page=` sans fuite d'e-mail.
 - [ ] [U8] Ajouter profil public `GET /users/:id` avec pistes publiques.
@@ -29,7 +29,8 @@ Les identifiants entre crochets renvoient aux fonctionnalités de `SPECIFICATION
 
 - [ ] [U7–U10, F5–F8, F10, S2–S7, P1–P6, PL1–PL5] Mettre à jour modèles et services Angular pour profils, pistes enrichies, recherche, partages, amis et playlists.
 - [ ] [U2, U5, U6] Compléter gestion de session : expiration 401 avec notification « Session expirée », retour login et navigation arrière protégée.
-- [ ] [U6, U7, U10] Ajouter édition du profil (avatar et biographie), changement de mot de passe et suppression de compte avec confirmation.
+- [ ] [U7, U10] Ajouter édition du profil (avatar et biographie) et suppression de compte avec confirmation.
+- [x] [U6] Ajouter le formulaire frontend de changement de mot de passe avec validation et retour utilisateur.
 - [ ] [U8, U9, P1, P6] Ajouter profil public, recherche d'utilisateurs et partage depuis les pistes.
 - [ ] [F5, F9] Enrichir le formulaire d'upload réactif : champs, validation, erreurs, pochette, visibilité, progression et glisser-déposer.
 - [ ] [F6, F7, F8, F10, F4] Ajouter pages de détail, téléchargement, pistes publiques récentes et suppression avec confirmation modale.

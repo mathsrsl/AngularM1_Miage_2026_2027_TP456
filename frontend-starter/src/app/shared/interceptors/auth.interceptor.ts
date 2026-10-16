@@ -23,7 +23,11 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     catchError((error) => {
       // If the API returns 401 on a protected route, the token is invalid
       // or expired: clean up and redirect to login.
-      if (error.status === 401 && token) {
+      const isIncorrectCurrentPassword =
+        request.url === '/api/users/me/password' &&
+        error.status === 401 &&
+        error.error?.message === "L'ancien mot de passe est incorrect";
+      if (error.status === 401 && token && !isIncorrectCurrentPassword) {
         auth.logout();
         router.navigateByUrl('/login');
       }

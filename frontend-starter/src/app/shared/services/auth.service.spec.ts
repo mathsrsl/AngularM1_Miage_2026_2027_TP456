@@ -55,4 +55,18 @@ describe('AuthService', () => {
 
     req.flush(mockResponse);
   });
+
+  it('changePassword() envoie les deux mots de passe à la route protégée', () => {
+    service.changePassword('ancien-123', 'nouveau-123').subscribe((response) => {
+      expect(response).toBeNull();
+    });
+
+    const req = httpTesting.expectOne('/api/users/me/password');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({
+      currentPassword: 'ancien-123',
+      newPassword: 'nouveau-123',
+    });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
 });

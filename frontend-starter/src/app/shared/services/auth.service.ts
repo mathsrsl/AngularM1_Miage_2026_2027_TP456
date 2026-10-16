@@ -55,6 +55,13 @@ export class AuthService {
       .pipe(tap((user) => this.currentUser.set(user)));
   }
 
+  changePassword(currentPassword: string, newPassword: string) {
+    return this.http.put<void>('/api/users/me/password', {
+      currentPassword,
+      newPassword,
+    });
+  }
+
   logout(): void {
     localStorage.removeItem('gpc_token');
     this.token.set(null);

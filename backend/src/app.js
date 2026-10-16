@@ -267,6 +267,39 @@ export function createApp() {
     }
   });
 
+  /** Vérifie l'ancien mot de passe puis enregistre le nouveau haché. */
+  app.put("/api/users/me/password", auth, async (req, res, next) => {
+    try {
+      const { currentPassword, newPassword } = req.body || {};
+      if (
+        typeof currentPassword !== "string" ||
+        !currentPassword ||
+        typeof newPassword !== "string" ||
+        newPassword.length < 8
+      ) {
+        return res.status(400).json({
+          message: "L'ancien mot de passe est requis et le nouveau doit contenir au moins 8 caractères",
+        });
+      }
+
+      const user = await User.findById(req.auth.sub).select("+passwordHash");
+      if (!user) {
+        return res.status(404).json({ message: "Utilisateur inconnu" });
+      }
+      if (!(await user.verifyPassword(currentPassword))) {
+        return res.status(401).json({ message: "L'ancien mot de passe est incorrect" });
+      }
+
+      user.password = newPassword;
+      await user.save();
+      console.log(`[user] Mot de passe mis à jour : ${user.id}`);
+      return res.status(204).end();
+    } catch (error) {
+      console.error("[user] Erreur de changement du mot de passe", error);
+      next(error);
+    }
+  });
+
   /** Retourne une page des pistes appartenant exclusivement à l'utilisateur. */
   app.get("/api/tracks", auth, async (req, res, next) => {
     try {
