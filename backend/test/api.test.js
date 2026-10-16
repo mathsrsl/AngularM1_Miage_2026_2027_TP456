@@ -51,7 +51,7 @@ test("schémas Mongoose et relation", () => {
     mimeType: "audio/mpeg",
     size: 42,
   });
-  
+
   assert.equal(t.title, "Blues");
   assert.equal(Track.schema.path("ownerId").options.ref, "User");
 });
@@ -69,4 +69,22 @@ test("le mot de passe est haché lors d'une modification et le nouveau est véri
   assert.notEqual(user.passwordHash, "nouveau-mot-de-passe");
   assert.equal(await user.verifyPassword("nouveau-mot-de-passe"), true);
   assert.equal(await user.verifyPassword("ancien-mot-de-passe"), false);
+});
+test("un utilisateur a une bio vide et pas d'avatar par défaut", () => {
+  const u = new User({ name: "Test", email: "a@example.com", password: "12345678" });
+
+  assert.equal(u.bio, "");
+  assert.equal(u.hasAvatar, false);
+  assert.equal(u.toPublic().hasAvatar, false);
+});
+
+test("la biographie est limitée à 280 caractères", async () => {
+  const u = new User({
+    name: "Test",
+    email: "b@example.com",
+    password: "12345678",
+    bio: "x".repeat(281),
+  });
+
+  await assert.rejects(u.validate(), (error) => error.errors.bio !== undefined);
 });

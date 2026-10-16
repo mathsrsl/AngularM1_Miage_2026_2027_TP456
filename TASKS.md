@@ -6,7 +6,7 @@ Les identifiants entre crochets renvoient aux fonctionnalités de `SPECIFICATION
 
 - [ ] [U7] Étendre User avec avatar et biographie ; normaliser l'e-mail et garantir que les profils publics n'exposent pas l'e-mail.
 - [x] [U6] Ajouter/compléter validation et route de changement de mot de passe `PUT /users/me/password`.
-- [ ] [U7] Ajouter upload d'avatar (PNG/JPEG/WebP, 2 Mo) via `PUT /users/me/avatar`.
+- [x] [U7] Ajouter upload d'avatar (PNG/JPEG/WebP, 2 Mo) via `PUT /users/me/avatar`.
 - [ ] [U9] Ajouter recherche paginée d'utilisateurs par nom `GET /users?q=&page=` sans fuite d'e-mail.
 - [ ] [U8] Ajouter profil public `GET /users/:id` avec pistes publiques.
 - [ ] [U10] Ajouter suppression de compte `DELETE /users/me` et cascade sur pistes, partages et playlists.

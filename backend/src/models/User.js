@@ -17,6 +17,11 @@ const schema = new mongoose.Schema(
     },
     // select:false empêche de renvoyer le hash par défaut dans les requêtes.
     passwordHash: { type: String, required: true, select: false },
+    // Courte biographie facultative (U7).
+    bio: { type: String, trim: true, maxlength: 280, default: "" },
+    // Avatar facultatif : le fichier reste sur le disque, seul son nom est stocké.
+    hasAvatar: { type: Boolean, default: false },
+    avatarStoredName: { type: String, select: false },
   },
   { timestamps: true },
 );
@@ -55,6 +60,8 @@ schema.methods.toPublic = function () {
     id: this.id,
     name: this.name,
     email: this.email,
+    bio: this.bio,
+    hasAvatar: this.hasAvatar,
     createdAt: this.createdAt,
   };
 };

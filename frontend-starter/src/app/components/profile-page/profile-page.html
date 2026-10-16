@@ -6,11 +6,38 @@
   }
 
   @if (auth.currentUser(); as user) {
+    <div class="avatar-block">
+      @if (avatarUrl(); as url) {
+        <img [src]="url" [alt]="'Avatar de ' + user.name" width="96" height="96" />
+      } @else {
+        <div class="avatar-placeholder" aria-hidden="true">{{ user.name.charAt(0) }}</div>
+      }
+
+      <label>
+        Changer d'avatar (PNG, JPEG ou WebP, 2 Mo max.)
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          [disabled]="avatarSaving()"
+          (change)="chooseAvatar($event)"
+        />
+      </label>
+    </div>
+    @if (avatarSaving()) {
+      <p>Envoi de l'avatar…</p>
+    }
+    @if (avatarError()) {
+      <p class="error">{{ avatarError() }}</p>
+    }
+
     <p>
       <b>{{ user.name }}</b><br />
       {{ user.email }}<br />
       Membre depuis {{ user.createdAt.slice(0, 10) }}
     </p>
+    @if (user.bio) {
+      <p class="bio">{{ user.bio }}</p>
+    }
 
     <form [formGroup]="form" (ngSubmit)="save()">
       <label>
@@ -22,6 +49,15 @@
           <p class="error">Le nom ne peut pas être vide.</p>
         }
       }
+
+      <label>
+        Biographie (facultatif, {{ form.controls.bio.value.length }}/280)
+        <textarea formControlName="bio" rows="4"></textarea>
+      </label>
+      @if (form.controls.bio.errors?.['maxlength']) {
+        <p class="error">La biographie ne doit pas dépasser 280 caractères.</p>
+      }
+
       <button type="submit" [disabled]="saving()">
         @if (saving()) { Enregistrement… } @else { Enregistrer }
       </button>

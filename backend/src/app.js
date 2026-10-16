@@ -23,6 +23,19 @@ try {
   throw error;
 }
 
+// Les avatars sont stockés à part des pistes audio.
+const AVATARS = path.resolve("data/avatars");
+fs.mkdirSync(AVATARS, { recursive: true });
+
+// Avatars : 2 Mo maximum, images uniquement. Le nom du fichier est généré par le serveur.
+const AVATAR_MAX_SIZE = 2 * 1024 * 1024;
+// Une Map évite les faux positifs avec des clés comme "constructor".
+const AVATAR_EXTENSIONS = new Map([
+  ["image/png", ".png"],
+  ["image/jpeg", ".jpg"],
+  ["image/webp", ".webp"],
+]);
+
 // Ce secret reste côté serveur. Il ne doit jamais être copié dans Angular.
 const SECRET = process.env.JWT_SECRET || "tp1-development-secret";
 
@@ -57,8 +70,8 @@ function auth(req, res, next) {
   const raw = req.headers.authorization;
 
   // Le token est transmis dans l'en-tête Authorization sous la forme
-    // "Authorization: Bearer <token>". Le préfixe "Bearer " est obligatoire pour que
-    // le middleware sache qu'il s'agit d'un JWT et non d'un autre type de jeton.
+  // "Authorization: Bearer <token>". Le préfixe "Bearer " est obligatoire pour que
+  // le middleware sache qu'il s'agit d'un JWT et non d'un autre type de jeton.
   if (!raw?.startsWith("Bearer ")) {
     console.warn(`[auth] Authorization absente pour ${req.method} ${req.path}`);
     return res.status(401).json({ message: "Authentification requise" });
@@ -119,6 +132,30 @@ const upload = multer({
   },
 });
 
+// Multer dédié aux avatars : seules les images autorisées sont acceptées.
+const avatarUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_request, _file, callback) => callback(null, AVATARS),
+    filename: (_request, file, callback) =>
+      callback(null, crypto.randomUUID() + AVATAR_EXTENSIONS.get(file.mimetype)),
+  }),
+  limits: { fileSize: AVATAR_MAX_SIZE },
+  fileFilter: (_request, file, callback) => {
+    if (AVATAR_EXTENSIONS.has(file.mimetype)) return callback(null, true);
+    return callback(new Error("Format d'image non accepté"));
+  },
+});
+
+/** Supprime un fichier d'avatar. L'erreur est journalisée sans bloquer la requête. */
+async function deleteAvatarFile(storedName) {
+  try {
+    await fsPromises.unlink(path.join(AVATARS, storedName));
+    console.log(`[avatar] Fichier supprimé : ${storedName}`);
+  } catch (error) {
+    console.error(`[avatar] Fichier non supprimé : ${storedName}`, error);
+  }
+}
+
 /**
  * Construit l'application Express sans ouvrir de port.
  * Cette séparation permet au serveur réel et aux tests de créer la même
@@ -144,7 +181,7 @@ export function createApp() {
   // Dans un vrai projet, il est recommandé de limiter les origines autorisées.
   app.use(cors());
 
-  // Express ne gère pas nativement le JSON : ce middleware transforme le corps JSON en objet JavaScript 
+  // Express ne gère pas nativement le JSON : ce middleware transforme le corps JSON en objet JavaScript
   // accessible via req.body.
   // Il est placé avant les routes pour que toutes les requêtes JSON soient traitées.
   app.use(express.json());
@@ -156,7 +193,7 @@ export function createApp() {
   });
 
   /** Requête POST pour "insertion" de donnée.
-   * Inscrit un utilisateur et renvoie un token avec ses données publiques. 
+   * Inscrit un utilisateur et renvoie un token avec ses données publiques.
    * @param {Object} req - La requête HTTP.
    * @param {Object} res - La réponse HTTP.
    * @param {Function} next - La fonction de middleware suivante.
@@ -190,20 +227,18 @@ export function createApp() {
     }
   });
 
-  /** Vérifie les identifiants et ouvre une session JWT. Les identifiants sont envoyés dans le corps de la 
+  /** Vérifie les identifiants et ouvre une session JWT. Les identifiants sont envoyés dans le corps de la
    * requête par un HTTP POST. */
   app.post("/api/auth/login", async (req, res, next) => {
     try {
-        // req.body est déjà un objet JavaScript grâce au middleware express.json() placé plus haut.
-        // il contient les champs email et password envoyés par le frontend Angular.
+      // req.body est déjà un objet JavaScript grâce au middleware express.json() placé plus haut.
+      // il contient les champs email et password envoyés par le frontend Angular.
       const email = String(req.body?.email || "").toLowerCase();
       console.log(`[auth] Tentative de connexion pour ${email || "email absent"}`);
 
       // Sélectionne le mot de passe haché pour vérifier les identifiants.
-      // User est un modèle Mongoose qui correspond au schéma défini dans models/User.js.
-      // on envoie les requête à MongoDB via cet objet. Le mot de passe haché est stocké dans 
-      // passwordHash, mais il n'est pas renvoyé par défaut dans les requêtes pour 
-      // des raisons de sécurité.
+      // Le mot de passe haché est stocké dans passwordHash, mais il n'est pas
+      // renvoyé par défaut dans les requêtes pour des raisons de sécurité.
       const user = await User.findOne({ email }).select("+passwordHash");
 
       if (!user || !(await user.verifyPassword(req.body?.password || ""))) {
@@ -219,18 +254,11 @@ export function createApp() {
     }
   });
 
-  /** Retourne le profil public de l'utilisateur identifié par le JWT. 
-   * Les paramètres sont :
-   * @param auth - Le middleware qui vérifie le JWT et ajoute req.auth. 
-   * @param {Object} req - La requête HTTP.
-   * @param {Object} res - La réponse HTTP.
-   * @param {Function} next - La fonction de middleware suivante.
-  */
+  /** Retourne le profil de l'utilisateur identifié par le JWT.
+   * req.auth.sub contient l'identifiant MongoDB extrait du JWT par le middleware auth.
+   */
   app.get("/api/users/me", auth, async (req, res, next) => {
     try {
-        // req.auth.sub contient l'identifiant MongoDB de l'utilisateur 
-        // extrait du JWT par le middleware auth. ici req.auth est un objet ajouté par le middleware 
-        // auth à la requête, et sub est la propriété qui contient l'identifiant de l'utilisateur.
       const user = await User.findById(req.auth.sub);
       if (!user) {
         console.warn(`[user] Profil introuvable : ${req.auth.sub}`);
@@ -245,12 +273,17 @@ export function createApp() {
     }
   });
 
-  /** Modifie uniquement le nom de l'utilisateur connecté. */
+  /** Modifie le nom et/ou la biographie de l'utilisateur connecté. */
   app.put("/api/users/me", auth, async (req, res, next) => {
     try {
+      // Seuls les champs présents dans le corps sont modifiés.
+      const changes = {};
+      if (req.body?.name !== undefined) changes.name = req.body.name;
+      if (req.body?.bio !== undefined) changes.bio = req.body.bio;
+
       const user = await User.findByIdAndUpdate(
         req.auth.sub,
-        { $set: { name: req.body?.name } },
+        { $set: changes },
         { new: true, runValidators: true },
       );
 
@@ -259,7 +292,7 @@ export function createApp() {
         return res.status(404).json({ message: "Utilisateur inconnu" });
       }
 
-      console.log(`[user] Nom mis à jour : ${user.id}`);
+      console.log(`[user] Profil mis à jour : ${user.id}`);
       res.json(user.toPublic());
     } catch (error) {
       console.error("[user] Erreur de mise à jour du profil", error);
@@ -300,6 +333,67 @@ export function createApp() {
     }
   });
 
+  /** Envoie ou remplace l'avatar de l'utilisateur connecté (champ multipart "avatar"). */
+  app.put(
+    "/api/users/me/avatar",
+    auth,
+    (req, res, next) => {
+      // Les erreurs Multer (taille, format) sont transmises au gestionnaire central.
+      avatarUpload.single("avatar")(req, res, next);
+    },
+    async (req, res, next) => {
+      try {
+        if (!req.file) {
+          return res.status(400).json({ message: "Image requise dans le champ avatar" });
+        }
+
+        const user = await User.findById(req.auth.sub).select("+avatarStoredName");
+        if (!user) {
+          await deleteAvatarFile(req.file.filename);
+          return res.status(404).json({ message: "Utilisateur inconnu" });
+        }
+
+        const previous = user.avatarStoredName;
+        user.avatarStoredName = req.file.filename;
+        user.hasAvatar = true;
+        await user.save();
+
+        // L'ancien avatar n'est supprimé qu'après l'enregistrement du nouveau.
+        if (previous) await deleteAvatarFile(previous);
+
+        console.log(`[avatar] Avatar enregistré : ${user.id}`);
+        res.json(user.toPublic());
+      } catch (error) {
+        console.error("[avatar] Erreur d'enregistrement", error);
+        if (req.file) await deleteAvatarFile(req.file.filename);
+        next(error);
+      }
+    },
+  );
+
+  /** Renvoie l'image d'avatar d'un utilisateur. 404 s'il n'en a pas. */
+  app.get("/api/users/:id/avatar", auth, async (req, res, next) => {
+    try {
+      const user = await User.findById(req.params.id).select("+avatarStoredName");
+      if (!user || !user.avatarStoredName) {
+        return res.status(404).json({ message: "Avatar introuvable" });
+      }
+
+      // Express déduit le Content-Type de l'extension du fichier.
+      res.sendFile(path.join(AVATARS, user.avatarStoredName), (error) => {
+        if (error) {
+          console.error(`[avatar] Erreur d'envoi ${user.id}`, error);
+          if (!res.headersSent) next(error);
+          return;
+        }
+        console.log(`[avatar] Avatar envoyé : ${user.id}`);
+      });
+    } catch (error) {
+      console.error("[avatar] Erreur de lecture de l'avatar", error);
+      next(error);
+    }
+  });
+
   /** Retourne une page des pistes appartenant exclusivement à l'utilisateur. */
   app.get("/api/tracks", auth, async (req, res, next) => {
     try {
@@ -309,12 +403,8 @@ export function createApp() {
 
       console.log(`[tracks] Lecture page=${page}, limit=${limit}, user=${req.auth.sub}`);
 
-      // La lecture des pistes et le comptage total sont parallélisés pour réduire la latence.
-      // on utilise Promise.all pour exécuter les deux opérations en parallèle. 
-      // Track.find() récupère les pistes de l'utilisateur avec pagination, 
-      // tandis que Track.countDocuments() compte le nombre total de pistes pour cet utilisateur.
-      // Promise.all attend que les deux opérations soient terminées avant de continuer et les résultats
-        // sont stockés dans les variables items et total.
+      // La lecture des pistes et le comptage total sont lancés en parallèle
+      // avec Promise.all pour réduire la latence.
       const [items, total] = await Promise.all([
         Track.find(filter)
           .sort({ createdAt: -1 })
@@ -325,11 +415,7 @@ export function createApp() {
         Track.countDocuments(filter),
       ]);
 
-      // items.map(track) crée un nouveau tableau publicItems en transformant chaque piste pour inclure 
-      // uniquement les champs nécessaires à l'API.
-      // L'identifiant MongoDB (_id) est converti en chaîne de caractères (id) pour être plus lisible 
-      // côté frontend.
-      // Le champ _id (généré par MongoDB) est supprimé pour éviter de l'exposer dans la réponse JSON.
+      // L'identifiant MongoDB (_id) devient la propriété id, plus simple côté frontend.
       const publicItems = items.map((track) => ({
         ...track,
         id: String(track._id),
@@ -338,8 +424,6 @@ export function createApp() {
 
       console.log(`[tracks] ${publicItems.length} piste(s) envoyée(s) sur ${total}`);
 
-      // envoi de la réponse JSON avec les pistes publiques, la page actuelle, la limite par page, 
-      // le nombre total de pistes et le nombre total de pages.
       res.json({
         items: publicItems,
         page,
@@ -357,12 +441,6 @@ export function createApp() {
    * Reçoit le champ multipart audio et le champ texte title.
    * upload.single("audio") traite un seul fichier et le place dans req.file,
    * tandis que req.body.title contient le champ texte associé.
-   * C'est ici qu'est fait l'upload de fichiers sur le serveur. 
-   * Le middleware auth vérifie le JWT avant d'accepter l'upload.
-   * Le middleware upload.single("audio") traite le fichier audio envoyé dans le champ "audio" du formulaire
-   * ou de l'appel depuis le frontend avec un objet FormData.
-   * Si le fichier est accepté, il est stocké sur le disque et ses métadonnées sont enregistrées 
-   * dans MongoDB.
    */
   app.post(
     "/api/tracks",
@@ -475,9 +553,14 @@ export function createApp() {
   app.use((error, _req, res, next) => {
     console.error("[error] Erreur reçue par le gestionnaire central", error);
 
+    // 413 pour un fichier trop gros, comme le demande la convention du spec.
+    if (error?.code === "LIMIT_FILE_SIZE") {
+      return res.status(413).json({ message: "Fichier trop volumineux" });
+    }
     if (
       error instanceof multer.MulterError ||
-      error?.message === "Format audio non accepté"
+      error?.message === "Format audio non accepté" ||
+      error?.message === "Format d'image non accepté"
     ) {
       return res.status(400).json({ message: error.message });
     }
