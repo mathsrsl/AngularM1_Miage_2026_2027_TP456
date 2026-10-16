@@ -1,6 +1,11 @@
-# Rapport d'usage de l'IA - TP1
+# Rapport d'utilisation de l'IA — Guitar Practice Cloud
 
-Pour chaque mission, détailler et fournir des explications concernant : objectif; prompt principal; plan proposé par l'agent; vérifications réalisées par le binôme; erreurs ou propositions rejetées; fichiers effectivement modifiés; preuve de fonctionnement; ce que chaque membre sait maintenant expliquer sans l'agent.
+Une ligne par prompt de travail, en gardant les éléments utiles pour expliquer la mission et ses résultats. Reformuler le prompt principal plutôt que le recopier intégralement. Rester concis, mais préciser les choix, vérifications et preuves ; écrire « Aucun » ou « Sans objet » lorsqu'une rubrique ne s'applique pas.
 
----
+Pour la colonne des vérifications, préciser les commandes ou contrôles effectués et leur résultat. Une preuve peut être un test réussi, une capture, une réponse HTTP ou une vérification manuelle ; ne pas en inventer lorsqu'aucune n'a été produite.
 
+
+| Date / mission | Objectif et prompt principal | Plan proposé par l'agent | Vérifications du binôme et preuve de fonctionnement | Erreurs ou propositions rejetées | Fichiers effectivement modifiés | Ce que l'équipe sait maintenant expliquer sans l'agent |
+|---|---|---|---|---|---|---|
+| 2026-10-16 — Documentation initiale | Cartographier le socle existant et préparer le suivi de l'évolution V1 à partir des spécifications. | Examiner les références et configurations demandées, parcourir les points d'entrée du code, puis créer les documents de pilotage et compléter les consignes IA. | Contrôle des tailles des documents et `git diff --check` sans erreur. Aucun test applicatif demandé ou lancé ; aucun changement de code dans `src/`. | Aucun. | `ARCHITECTURE.md`, `TASKS.md`, `DECISIONS.md`, `AGENTS.md`, consignes dans `backend/` et `frontend-starter/`. | Le socle relie Angular au proxy `/api`, puis à Express/Mongoose ; MongoDB garde utilisateurs et métadonnées, tandis que les fichiers audio sont sur disque. |
+| 2026-10-16 — IDs et rapport IA | Associer les tâches de `TASKS.md` aux IDs fonctionnels de la spécification et améliorer la lisibilité du rapport sans perdre les rubriques demandées par le professeur. | Faire correspondre les tâches Backend, Frontend et tests aux IDs U/F/S/P/L/PL/V/E ; ajouter une consigne de suivi et transformer le rapport en tableau aligné sur les informations à documenter. | Relecture des fichiers modifiés et `git diff --check` sans erreur. Aucun test applicatif lancé. | Aucun. | `TASKS.md`, `AGENTS.md`, `RAPPORT_IA_MODELE.md`. | Le rapport doit garder visibles le prompt, le plan, les preuves, les écarts et les acquis ; la checklist permet de retrouver chaque exigence par son ID. |

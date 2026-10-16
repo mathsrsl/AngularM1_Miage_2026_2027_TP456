@@ -1,5 +1,12 @@
 # Instructions for coding assistants
 
+## Mandatory shared rules
+
+- Strictly follow `../.aiignore`.
+- Before structural changes, consult `../ARCHITECTURE.md`, `../API_CONTRACT.md`, and `../SPECIFICATIONS/V1_SPECIFICATIONS.md`.
+- Track progress in `../TASKS.md` and check off completed tasks with `[x]`.
+- At the end of each implemented feature (not each prompt), add a concise 3–4 line entry to `../DECISIONS.md` so important decisions made between the user and AI agent remain useful and readable.
+
 This is an Angular 22 standalone application. Read `best-practices.md` before changing code.
 
 - Keep one class per TypeScript file and one component per component folder.

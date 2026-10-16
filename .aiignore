@@ -1,0 +1,29 @@
+# Dépendances et verrous
+**/node_modules/
+**/package-lock.json
+**/yarn.lock
+**/pnpm-lock.yaml
+**/skills-lock.json
+
+# Builds et caches Angular / TypeScript
+**/dist/
+**/.angular/
+**/.cache/
+**/coverage/
+**/*.tsbuildinfo
+
+# Fichiers médias et données
+frontend-starter/fichiers-audio-de-test/
+**/*.mp3
+**/*.wav
+**/*.ogg
+**/*.mp4
+backend/data/uploads/*
+
+# Logs, environnement et IDE
+**/.env
+**/.env.*
+**/*.log
+**/.idea/
+**/.vscode/
+**/.DS_Store

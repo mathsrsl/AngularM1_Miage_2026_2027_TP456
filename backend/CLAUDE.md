@@ -1,5 +1,12 @@
 # Instructions pour Claude Code
 
+## Règles communes obligatoires
+
+- Respecte strictement `../.aiignore`.
+- Avant toute modification structurelle, consulte `../ARCHITECTURE.md`, `../API_CONTRACT.md` et `../SPECIFICATIONS/V1_SPECIFICATIONS.md`.
+- Suis `../TASKS.md` et coche `[x]` les tâches terminées.
+- À la fin de chaque fonctionnalité implémentée (pas à chaque prompt), ajoute une entrée synthétique de 3–4 lignes dans `../DECISIONS.md`, pour conserver un journal lisible des décisions importantes prises entre l'utilisateur et l'agent IA.
+
 Suis `AGENTS.md` et lis `best-practices.md` avant de modifier l’API. Consulte
 `../API_CONTRACT.md` pour connaître les routes et les formats attendus.
 

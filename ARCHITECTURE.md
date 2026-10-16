@@ -1,0 +1,26 @@
+# Architecture et pilotage — Guitar Practice Cloud
+
+## Socle actuel
+
+- Frontend Angular 22 standalone : inscription, connexion JWT, profil, pages protégées, liste paginée des pistes, upload avec progression, lecture audio et suppression.
+- Backend Express 5 : authentification JWT (2 h), routes utilisateurs et pistes, Multer pour l'upload (25 Mo, formats audio autorisés), streaming et suppression.
+- MongoDB via Mongoose conserve utilisateurs et métadonnées ; les octets audio sont stockés dans `backend/data/uploads/`.
+- Les pistes sont actuellement privées et accessibles à leur propriétaire ; les données d'upload sont limitées au titre et au fichier.
+
+## Architecture et commandes
+
+`frontend-starter/` (Angular, `http://localhost:4200`) → proxy de développement `/api` → `backend/` (Express, port `3000` par défaut) → MongoDB (URI `MONGODB_URI`).
+
+- Le proxy Angular est configuré dans `frontend-starter/proxy.conf.json` vers `http://localhost:3000`.
+- Backend : `cd backend && npm install && npm start` (nécessite `.env` avec `MONGODB_URI`, port facultatif `PORT`, `JWT_SECRET`). `npm test` exécute `node --test`.
+- Frontend : `cd frontend-starter && npm install && npm start`. `npm test` lance Vitest ; `npm run build` compile l'application.
+- Référence du serveur : `backend/src/server.js`, routes et middleware : `backend/src/app.js`. Modèles : `backend/src/models/`.
+- Référence du routage Angular : `frontend-starter/src/app/routes.ts` ; services HTTP : `frontend-starter/src/app/shared/services/` ; gardes, intercepteur et modèles dans `shared/`.
+
+## Documents de référence
+
+- `API_CONTRACT.md` : contrat HTTP existant, à tenir à jour avec chaque route ajoutée ou modifiée.
+- `SPECIFICATIONS/V1_SPECIFICATIONS.md` : périmètre fonctionnel cible et critères d'acceptation.
+- `TASKS.md` : checklist chronologique de réalisation ; cocher `[x]` après livraison.
+- `DECISIONS.md` : journal concis des choix et solutions retenus à la fin de chaque fonctionnalité.
+- `AGENTS.md` : consignes IA globales ; les sous-dossiers `backend/` et `frontend-starter/` contiennent leurs règles locales.

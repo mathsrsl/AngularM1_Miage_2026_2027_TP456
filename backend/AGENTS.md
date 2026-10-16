@@ -1,5 +1,12 @@
 # Instructions pour les assistants de programmation
 
+## Règles communes obligatoires
+
+- Respecter strictement `../.aiignore`.
+- Avant toute modification structurelle, consulter `../ARCHITECTURE.md`, `../API_CONTRACT.md` et `../SPECIFICATIONS/V1_SPECIFICATIONS.md`.
+- Suivre `../TASKS.md` et cocher `[x]` les tâches terminées.
+- À la fin de chaque fonctionnalité implémentée (pas à chaque prompt), ajouter une entrée synthétique de 3–4 lignes dans `../DECISIONS.md` pour garder une trace lisible des décisions importantes prises entre l'utilisateur et l'agent IA.
+
 Ce dossier contient une API Node.js/Express avec Mongoose et MongoDB. Lis
 `best-practices.md`, `../API_CONTRACT.md` et `../ATLAS_SETUP.md` avant toute
 modification.

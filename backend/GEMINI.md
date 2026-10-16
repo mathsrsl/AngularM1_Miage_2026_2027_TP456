@@ -1,5 +1,12 @@
 # Instructions pour Gemini CLI
 
+## Règles communes obligatoires
+
+- Respecte strictement `../.aiignore`.
+- Avant toute modification structurelle, consulte `../ARCHITECTURE.md`, `../API_CONTRACT.md` et `../SPECIFICATIONS/V1_SPECIFICATIONS.md`.
+- Suis `../TASKS.md` et coche `[x]` les tâches terminées.
+- À la fin de chaque fonctionnalité implémentée (pas à chaque prompt), ajoute une entrée synthétique de 3–4 lignes dans `../DECISIONS.md`, afin de garder une trace lisible des décisions importantes prises entre l'utilisateur et l'agent IA.
+
 Lis `AGENTS.md`, `best-practices.md` et les sections pertinentes de
 `../API_CONTRACT.md` avant toute modification.
 
