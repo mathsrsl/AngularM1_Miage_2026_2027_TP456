@@ -1,4 +1,4 @@
-<section>
+<section class="tracks-page">
   <div class="hero">
     <p class="eyebrow">MA BIBLIOTHÈQUE</p>
     <h1>Backing tracks</h1>
@@ -8,26 +8,110 @@
   <div class="grid">
     <article class="card">
       <h2>Importer</h2>
-      <label>Titre<input [formControl]="title" /></label>
-      <label>Fichier audio<input #fileInput type="file" accept="audio/*" (change)="choose($event)" [disabled]="uploading()" /></label>
-      
-      @if (uploadProgress() !== null) {
-        <div class="progress-container">
-          <progress [value]="uploadProgress()" max="100"></progress>
-          <span>{{ uploadProgress() }}%</span>
-        </div>
-      }
+      <form class="upload-form" [formGroup]="uploadForm" (ngSubmit)="upload()">
+        <fieldset [disabled]="uploading()">
+          <label for="track-title">Titre</label>
+          <input id="track-title" formControlName="title" maxlength="120" required />
+          @if (uploadForm.controls.title.touched && uploadForm.controls.title.errors; as errors) {
+            @if (errors['required']) {
+              <p class="field-error">Le titre est requis.</p>
+            }
+            @if (errors['maxlength']) {
+              <p class="field-error">Le titre ne peut pas dépasser 120 caractères.</p>
+            }
+          }
 
-      @if (uploadError()) {
-        <p class="error">{{ uploadError() }}</p>
-      }
-      @if (uploadSuccess()) {
-        <p class="success">{{ uploadSuccess() }}</p>
-      }
+          <label for="track-description">Description <span class="optional">(facultative)</span></label>
+          <textarea id="track-description" formControlName="description" maxlength="1000" rows="3"></textarea>
+          <div class="field-hint">{{ uploadForm.controls.description.value.length }} / 1 000 caractères</div>
+          @if (uploadForm.controls.description.touched && uploadForm.controls.description.errors?.['maxlength']) {
+            <p class="field-error">La description ne peut pas dépasser 1 000 caractères.</p>
+          }
 
-      <button type="button" (click)="upload()" [disabled]="!file || uploading()">
-        @if (uploading()) { Envoi en cours ({{ uploadProgress() }}%)… } @else { Envoyer }
-      </button>
+          <label for="track-tags">Tags <span class="optional">(facultatifs, séparés par des virgules)</span></label>
+          <input id="track-tags" formControlName="tags" placeholder="rock, guitare, répétition" />
+          @if (uploadForm.controls.tags.touched && uploadForm.controls.tags.errors; as errors) {
+            @if (errors['tooManyTags']) {
+              <p class="field-error">Ajoutez au maximum 10 tags.</p>
+            }
+            @if (errors['tagTooLong']) {
+              <p class="field-error">Chaque tag doit contenir au maximum 30 caractères.</p>
+            }
+            @if (errors['maxlength']) {
+              <p class="field-error">La liste de tags est trop longue.</p>
+            }
+          }
+
+          <label for="track-visibility">Visibilité</label>
+          <select id="track-visibility" formControlName="visibility">
+            <option value="private">Privée — visible uniquement dans ma bibliothèque</option>
+            <option value="public">Publique</option>
+          </select>
+
+          <div
+            class="audio-drop-zone"
+            [class.dragging]="draggingAudio()"
+            (dragover)="onAudioDragOver($event)"
+            (dragleave)="onAudioDragLeave($event)"
+            (drop)="onAudioDrop($event)">
+            <label for="track-audio">Fichier audio <span class="optional">(MP3, WAV, OGG ou M4A, 25 Mo max.)</span></label>
+            <input
+              #audioInput
+              id="track-audio"
+              type="file"
+              accept=".mp3,.wav,.ogg,.m4a,audio/mpeg,audio/wav,audio/ogg,audio/mp4"
+              (change)="chooseAudio($event)" />
+            <p class="field-hint">Vous pouvez aussi déposer un fichier audio ici.</p>
+            @if (selectedAudio(); as audio) {
+              <p class="selected-file">{{ audio.name }} · {{ (audio.size / 1024 / 1024).toFixed(2) }} Mo</p>
+              <button type="button" class="text-button" (click)="clearAudio()">Retirer le fichier audio</button>
+            }
+            @if (uploadForm.controls.duration.value !== null) {
+              <p class="field-hint">Durée détectée : {{ formatDuration(uploadForm.controls.duration.value) }}</p>
+            }
+            @if (audioFileError()) {
+              <p class="field-error">{{ audioFileError() }}</p>
+            }
+          </div>
+
+          <div class="cover-picker">
+            <label for="track-cover">Pochette <span class="optional">(facultative, PNG/JPEG/WebP, 2 Mo max.)</span></label>
+            <input #coverInput id="track-cover" type="file" accept="image/png,image/jpeg,image/webp" (change)="chooseCover($event)" />
+            @if (selectedCover(); as cover) {
+              <div class="cover-preview">
+                @if (coverPreviewUrl(); as previewUrl) {
+                  <img [src]="previewUrl" alt="Aperçu de la pochette sélectionnée" />
+                }
+                <div>
+                  <p class="selected-file">{{ cover.name }}</p>
+                  <button type="button" class="text-button" (click)="clearCover()">Retirer la pochette</button>
+                </div>
+              </div>
+            }
+            @if (coverFileError()) {
+              <p class="field-error">{{ coverFileError() }}</p>
+            }
+          </div>
+        </fieldset>
+
+        @if (uploadProgress() !== null) {
+          <div class="progress-container" aria-live="polite">
+            <progress [value]="uploadProgress()" max="100"></progress>
+            <span>{{ uploadProgress() }}%</span>
+          </div>
+        }
+
+        @if (uploadError()) {
+          <p class="error" role="alert">{{ uploadError() }}</p>
+        }
+        @if (uploadSuccess()) {
+          <p class="success" role="status">{{ uploadSuccess() }}</p>
+        }
+
+        <button type="submit" [disabled]="uploading()">
+          @if (uploading()) { Envoi en cours ({{ uploadProgress() }}%)… } @else { Envoyer la piste }
+        </button>
+      </form>
     </article>
 
     <article class="card">
@@ -41,28 +125,53 @@
       @if (error()) {
         <p class="error">{{ error() }}</p>
       }
-      <div class="track-cards">
+      <div class="track-list">
         @for (track of tracks(); track track.id) {
-          <div class="track-card" [class.playing]="playingTrack()?.id === track.id">
-            <div class="track-info">
-              <h3>{{ track.title }}</h3>
-              <p class="meta">
-                <span>📄 {{ track.originalName }}</span>
-                <span>📦 {{ (track.size / 1024 / 1024).toFixed(2) }} Mo</span>
-                <span>📅 Ajouté le {{ track.createdAt.slice(0, 10) }}</span>
-              </p>
+          <article class="track-row" [class.playing]="playingTrack()?.id === track.id">
+            <div class="track-cover" aria-hidden="true">
+              <img [src]="coverUrl(track)" alt="" />
             </div>
+            <div class="track-heading">
+              <h3>
+                @if (track.visibility === 'private') { <span class="private-lock" title="Piste privée" aria-label="Piste privée">🔒</span> }
+                <span class="track-title">{{ track.title }}</span>
+              </h3>
+              <div class="file-meta">
+                <span class="file-name" [title]="track.originalName">{{ track.originalName || '—' }}</span>
+                <span class="file-size">{{ fileSizeLabel(track.size) }}</span>
+              </div>
+            </div>
+            <div class="duration-meta">
+              <span class="duration-value">{{ track.duration === null ? '—' : durationLabel(track) }}</span>
+              <span class="added-date">{{ dateLabel(track.createdAt) }}</span>
+            </div>
+            <ul class="track-tags" aria-label="Tags">
+              @for (tag of track.tags; track tag) {
+                <li>{{ tag }}</li>
+              } @empty {
+                <li class="empty-tag" aria-hidden="true">—</li>
+              }
+            </ul>
+            <p class="track-description">{{ track.description || ' ' }}</p>
             <div class="track-actions">
-              <button type="button" class="btn-play" (click)="play(track)" [attr.aria-label]="'Lire ' + track.title">
-                @if (playingTrack()?.id === track.id) { 🔊 En cours } @else { ▶ Lire }
+              <button type="button" class="btn-play" [class.is-playing]="playingTrack()?.id === track.id"
+                (click)="togglePlayback(track)"
+                [attr.aria-label]="(playingTrack()?.id === track.id ? 'Mettre en pause ' : 'Lire ') + track.title">
+                @if (playingTrack()?.id === track.id) {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+                } @else {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8c0-.8.9-1.3 1.6-.9l11 7.2a1.1 1.1 0 0 1 0 1.8l-11 7.2c-.7.4-1.6-.1-1.6-.9z"/></svg>
+                }
               </button>
               <button type="button" class="btn-delete" (click)="remove(track)"
                 [disabled]="deletingId() === track.id"
                 [attr.aria-label]="'Supprimer ' + track.title">
-                @if (deletingId() === track.id) { ⏳ } @else { 🗑 }
+                @if (deletingId() === track.id) { … } @else {
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 3v7m4-7v7"/></svg>
+                }
               </button>
             </div>
-          </div>
+          </article>
         } @empty {
           <p>Aucune piste dans votre bibliothèque.</p>
         }
@@ -78,7 +187,8 @@
       }
       
       @if (audioUrl()) {
-        <audio [src]="audioUrl()" controls autoplay></audio>
+        <audio #audioPlayer [src]="audioUrl()" controls autoplay (play)="onPlaybackStarted()"
+          (pause)="onPlaybackPaused()" (ended)="onPlaybackEnded()"></audio>
       }
     </article>
   </div>

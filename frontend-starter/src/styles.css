@@ -29,6 +29,9 @@ audio { width: 100%; }
 .error { color: #a33; }
 .success { color: #1d755e; }
 
+main:has(.tracks-page) { width: min(96vw, 1680px); max-width: 1680px; }
+.tracks-page .grid { grid-template-columns: minmax(320px, 0.85fr) minmax(0, 2.15fr); }
+
 @media (max-width: 720px) {
   header, .grid { display: block; }
   nav { margin-top: 1rem; }

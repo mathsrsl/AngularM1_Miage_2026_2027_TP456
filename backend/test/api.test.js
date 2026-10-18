@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import { createApp } from "../src/app.js";
+import { createApp, parseTrackUploadMetadata } from "../src/app.js";
 import { User } from "../src/models/User.js";
 import { Track } from "../src/models/Track.js";
 
@@ -53,7 +53,78 @@ test("schémas Mongoose et relation", () => {
   });
 
   assert.equal(t.title, "Blues");
+  assert.equal(t.description, "");
+  assert.deepEqual(t.tags, []);
+  assert.equal(t.visibility, "private");
+  assert.equal(t.hasCover, false);
   assert.equal(Track.schema.path("ownerId").options.ref, "User");
+});
+
+test("métadonnées d'upload : valeurs par défaut et champs enrichis", () => {
+  assert.deepEqual(parseTrackUploadMetadata({}, "C:\\audio\\blues.mp3"), {
+    title: "blues.mp3",
+    description: "",
+    tags: [],
+    visibility: "private",
+    duration: undefined,
+  });
+
+  assert.deepEqual(
+    parseTrackUploadMetadata({
+      title: "  Blues  ",
+      description: "  Prise du soir  ",
+      tags: '["Rock", "Guitare"]',
+      visibility: "public",
+      duration: "128.5",
+    }, "blues.mp3"),
+    {
+      title: "Blues",
+      description: "Prise du soir",
+      tags: ["Rock", "Guitare"],
+      visibility: "public",
+      duration: 128.5,
+    },
+  );
+});
+
+test("métadonnées d'upload : rejette les champs hors limites ou invalides", () => {
+  const invalidBodies = [
+    { title: "x".repeat(121) },
+    { description: "x".repeat(1001) },
+    { tags: "pas-json" },
+    { tags: JSON.stringify(Array.from({ length: 11 }, (_, index) => `tag${index}`)) },
+    { tags: JSON.stringify(["x".repeat(31)]) },
+    { visibility: "friends" },
+    { duration: "-1" },
+  ];
+
+  for (const body of invalidBodies) {
+    assert.throws(() => parseTrackUploadMetadata(body, "blues.mp3"));
+  }
+});
+
+test("le modèle Track valide les contraintes des métadonnées enrichies", async () => {
+  const track = new Track({
+    ownerId: new mongoose.Types.ObjectId(),
+    title: "x".repeat(121),
+    description: "x".repeat(1001),
+    tags: Array.from({ length: 11 }, (_, index) => `tag${index}`),
+    visibility: "friends",
+    duration: -1,
+    originalName: "blues.mp3",
+    storedName: "track.mp3",
+    mimeType: "audio/mpeg",
+    size: 10,
+  });
+
+  await assert.rejects(track.validate(), (error) => {
+    assert.ok(error.errors.title);
+    assert.ok(error.errors.description);
+    assert.ok(error.errors.tags);
+    assert.ok(error.errors.visibility);
+    assert.ok(error.errors.duration);
+    return true;
+  });
 });
 
 test("le mot de passe est haché lors d'une modification et le nouveau est vérifiable", async () => {

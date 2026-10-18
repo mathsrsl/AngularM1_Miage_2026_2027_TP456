@@ -46,4 +46,47 @@ describe('TrackService', () => {
 
     req.flush(null, { status: 204, statusText: 'No Content' });
   });
+
+  it('upload() transmet les métadonnées et fichiers dans FormData avec progression', () => {
+    const audio = new File(['audio'], 'blues.mp3', { type: 'audio/mpeg' });
+    const cover = new File(['cover'], 'cover.png', { type: 'image/png' });
+
+    service.upload({
+      audio,
+      title: 'Blues',
+      description: 'Prise du soir',
+      tags: ['rock', 'guitare'],
+      visibility: 'public',
+      duration: 128.5,
+      cover,
+    }).subscribe();
+
+    const req = httpTesting.expectOne('/api/tracks');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.reportProgress).toBe(true);
+    expect(req.request.body).toBeInstanceOf(FormData);
+
+    const body = req.request.body as FormData;
+    expect(body.get('audio')).toBe(audio);
+    expect(body.get('title')).toBe('Blues');
+    expect(body.get('description')).toBe('Prise du soir');
+    expect(body.get('tags')).toBe('["rock","guitare"]');
+    expect(body.get('visibility')).toBe('public');
+    expect(body.get('duration')).toBe('128.5');
+    expect(body.get('cover')).toBe(cover);
+
+    req.flush({
+      id: 'track-456',
+      title: 'Blues',
+      description: 'Prise du soir',
+      tags: ['rock', 'guitare'],
+      visibility: 'public',
+      duration: 128.5,
+      hasCover: true,
+      originalName: 'blues.mp3',
+      mimeType: 'audio/mpeg',
+      size: 5,
+      createdAt: '2026-11-24',
+    });
+  });
 });

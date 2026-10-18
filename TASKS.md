@@ -10,11 +10,11 @@ Les identifiants entre crochets renvoient aux fonctionnalités de `SPECIFICATION
 - [ ] [U9] Ajouter recherche paginée d'utilisateurs par nom `GET /users?q=&page=` sans fuite d'e-mail.
 - [ ] [U8] Ajouter profil public `GET /users/:id` avec pistes publiques.
 - [ ] [U10] Ajouter suppression de compte `DELETE /users/me` et cascade sur pistes, partages et playlists.
-- [ ] [F5] Étendre Track et l'upload multipart : description, tags, visibilité, pochette, durée ; valider les champs et conserver le nettoyage des fichiers orphelins.
+- [x] [F5] Étendre Track et l'upload multipart : description, tags, visibilité, pochette, durée ; valider les champs et conserver le nettoyage des fichiers orphelins.
 - [ ] [F6, F8] Ajouter détail accessible `GET /tracks/:id` et modification propriétaire `PATCH /tracks/:id` (sous réserve de cadrage « à voir »).
 - [ ] [F7] Ajouter téléchargement original `GET /tracks/:id/download` avec nom d'origine et contrôle propriétaire/public/partage.
 - [ ] [F3, P1, P3] Étendre la lecture audio aux accès propriétaire/public/partage, réponses HTTP Range 206 et erreurs 404 pour ressources invisibles.
-- [ ] [F5] Ajouter service de pochette `GET /tracks/:id/cover`.
+- [x] [F5] Ajouter service de pochette `GET /tracks/:id/cover`.
 - [ ] [F10] Ajouter liste publique récente `GET /tracks/recent?limit=10`.
 - [ ] [S7] Ajouter index texte MongoDB pour rechercher les pistes personnelles, via `GET /tracks/mine/search?q=`.
 - [ ] [S2, S3, S4, S5, S6] Intégrer Elasticsearch : indexation des seules pistes publiques, recherche `GET /search`, suggestions `GET /search/suggest`, pertinence, filtres, tri et retrait à privatisation/suppression.
@@ -32,7 +32,9 @@ Les identifiants entre crochets renvoient aux fonctionnalités de `SPECIFICATION
 - [ ] [U7, U10] Ajouter édition du profil (avatar et biographie) et suppression de compte avec confirmation.
 - [x] [U6] Ajouter le formulaire frontend de changement de mot de passe avec validation et retour utilisateur.
 - [ ] [U8, U9, P1, P6] Ajouter profil public, recherche d'utilisateurs et partage depuis les pistes.
-- [ ] [F5, F9] Enrichir le formulaire d'upload réactif : champs, validation, erreurs, pochette, visibilité, progression et glisser-déposer.
+- [x] [F5, F9] Enrichir le formulaire d'upload réactif : champs, validation, erreurs, pochette, visibilité, progression et glisser-déposer.
+- [x] [F5] Présenter la bibliothèque en lignes à métadonnées alignées, avec pochette de remplacement et commandes compactes de lecture/pause et suppression.
+- [x] [F5] Charger les pochettes disponibles dans la bibliothèque et garder le SVG de remplacement quand aucune image n'est disponible.
 - [ ] [F6, F7, F8, F10, F4] Ajouter pages de détail, téléchargement, pistes publiques récentes et suppression avec confirmation modale.
 - [ ] [S1–S7] Ajouter recherche permanente, suggestions (2 caractères, délai 300 ms), résultats paginés, filtres, tris, surlignage et onglet « Mes fichiers ».
 - [ ] [S2, S7] Afficher le mode de recherche simplifié en cas de repli MongoDB.

@@ -6,12 +6,14 @@ import fs from "node:fs";
 import fsPromises from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
+import mongoose from "mongoose";
 import { User } from "./models/User.js";
 import { Track } from "./models/Track.js";
 
 // Les fichiers audio restent sur le disque du serveur dans ce TP.
 // MongoDB ne conserve que leurs métadonnées : titre, nom, taille, etc.
 const UPLOADS = path.resolve("data/uploads");
+const COVERS = path.join(UPLOADS, "covers");
 
 try {
   // mkdirSync est utilisé au démarrage : l'application doit disposer de ce
@@ -20,6 +22,13 @@ try {
   console.log(`[startup] Dossier des uploads prêt : ${UPLOADS}`);
 } catch (error) {
   console.error("[startup] Impossible de créer le dossier des uploads", error);
+  throw error;
+}
+
+try {
+  fs.mkdirSync(COVERS, { recursive: true });
+} catch (error) {
+  console.error("[startup] Impossible de créer le dossier des pochettes", error);
   throw error;
 }
 
@@ -42,6 +51,7 @@ const SECRET = process.env.JWT_SECRET || "tp1-development-secret";
 // La taille maximale d'un fichier audio est de 25 Mo. Les fichiers plus gros
 // sont refusés par Multer avant d'être écrits sur le disque.
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
+const MAX_COVER_SIZE = 2 * 1024 * 1024;
 
 // Les types MIME autorisés correspondent aux formats demandés dans le sujet.
 const allowed = new Set([
@@ -51,6 +61,16 @@ const allowed = new Set([
   "audio/ogg",
   "audio/mp4",
   "audio/x-m4a",
+]);
+const COVER_EXTENSIONS = new Map([
+  ["image/png", ".png"],
+  ["image/jpeg", ".jpg"],
+  ["image/webp", ".webp"],
+]);
+const COVER_MIME_TYPES = new Map([
+  [".png", "image/png"],
+  [".jpg", "image/jpeg"],
+  [".webp", "image/webp"],
 ]);
 
 /**
@@ -100,13 +120,16 @@ function auth(req, res, next) {
  */
 const storage = multer.diskStorage({
   destination: (_request, _file, callback) => {
-    console.debug(`[multer] Destination sélectionnée : ${UPLOADS}`);
-    callback(null, UPLOADS);
+    const destination = _file.fieldname === "cover" ? COVERS : UPLOADS;
+    console.debug(`[multer] Destination sélectionnée : ${destination}`);
+    callback(null, destination);
   },
   filename: (_request, file, callback) => {
-    const filename =
-      crypto.randomUUID() + path.extname(file.originalname).toLowerCase();
-    console.log(`[multer] Nom de stockage généré pour ${file.originalname}`);
+    const extension = file.fieldname === "cover"
+      ? COVER_EXTENSIONS.get(file.mimetype)
+      : path.extname(file.originalname).toLowerCase();
+    const filename = crypto.randomUUID() + extension;
+    console.log(`[multer] Nom de stockage généré pour le champ ${file.fieldname}`);
     callback(null, filename);
   },
 });
@@ -120,17 +143,100 @@ const upload = multer({
   storage,
   limits: { fileSize: MAX_FILE_SIZE },
   fileFilter: (_request, file, callback) => {
-    // Seuls les types MIME audio demandés dans le sujet sont acceptés.
-    if (allowed.has(file.mimetype)) {
-      console.log(`[multer] Type accepté : ${file.mimetype}`);
+    if (file.fieldname === "audio" && allowed.has(file.mimetype)) {
+      console.log(`[multer] Type audio accepté : ${file.mimetype}`);
+      return callback(null, true);
+    }
+    if (file.fieldname === "cover" && COVER_EXTENSIONS.has(file.mimetype)) {
+      console.log(`[multer] Type de pochette accepté : ${file.mimetype}`);
       return callback(null, true);
     }
 
-    const error = new Error("Format audio non accepté");
-    console.error(`[multer] Type refusé : ${file.mimetype}`, error);
+    const error = new Error(
+      file.fieldname === "cover"
+        ? "Format de pochette non accepté"
+        : "Format audio non accepté",
+    );
+    console.error(`[multer] Type refusé pour ${file.fieldname}: ${file.mimetype}`, error);
     return callback(error);
   },
 });
+
+async function cleanupTrackFiles(files) {
+  const uploaded = [
+    ...(files?.audio ?? []),
+    ...(files?.cover ?? []),
+  ];
+
+  await Promise.all(uploaded.map(async (file) => {
+    try {
+      await fsPromises.unlink(file.path);
+      console.log(`[tracks] Fichier temporaire supprimé : ${file.path}`);
+    } catch (error) {
+      console.error(`[tracks] Fichier temporaire non supprimé : ${file.path}`, error);
+    }
+  }));
+}
+
+export function parseTrackUploadMetadata(body, originalName) {
+  const fields = body ?? {};
+  const safeOriginalName = path.basename(String(originalName).replaceAll("\\", "/"));
+  if (fields.title !== undefined && typeof fields.title !== "string") {
+    throw new Error("Le titre doit être du texte");
+  }
+  const title = fields.title !== undefined && fields.title.trim()
+    ? fields.title.trim()
+    : safeOriginalName;
+  if (title.length < 1 || title.length > 120) {
+    throw new Error("Le titre doit contenir de 1 à 120 caractères");
+  }
+
+  const description = fields.description === undefined ? "" : fields.description;
+  if (typeof description !== "string" || description.length > 1000) {
+    throw new Error("La description ne peut pas dépasser 1 000 caractères");
+  }
+
+  let tags = [];
+  if (fields.tags !== undefined && fields.tags !== "") {
+    if (typeof fields.tags !== "string") {
+      throw new Error("Les tags doivent être une liste JSON valide");
+    }
+    try {
+      tags = JSON.parse(fields.tags);
+    } catch {
+      throw new Error("Les tags doivent être une liste JSON valide");
+    }
+  }
+  if (!Array.isArray(tags) || tags.length > 10) {
+    throw new Error("La piste doit contenir au maximum 10 tags");
+  }
+  if (tags.some((tag) => typeof tag !== "string" || !tag.trim() || tag.trim().length > 30)) {
+    throw new Error("Chaque tag doit contenir de 1 à 30 caractères");
+  }
+  tags = tags.map((tag) => tag.trim());
+
+  if (fields.visibility !== undefined && typeof fields.visibility !== "string") {
+    throw new Error("La visibilité doit être private ou public");
+  }
+  const visibility = fields.visibility || "private";
+  if (!["private", "public"].includes(visibility)) {
+    throw new Error("La visibilité doit être private ou public");
+  }
+
+  let duration;
+  if (fields.duration !== undefined && String(fields.duration).trim() !== "") {
+    const rawDuration = String(fields.duration).trim();
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(rawDuration)) {
+      throw new Error("La durée doit être un nombre positif ou nul");
+    }
+    duration = Number(rawDuration);
+    if (!Number.isFinite(duration)) {
+      throw new Error("La durée doit être un nombre positif ou nul");
+    }
+  }
+
+  return { title, description: description.trim(), tags, visibility, duration };
+}
 
 // Multer dédié aux avatars : seules les images autorisées sont acceptées.
 const avatarUpload = multer({
@@ -410,7 +516,7 @@ export function createApp() {
           .sort({ createdAt: -1 })
           .skip((page - 1) * limit)
           .limit(limit)
-          .select("-storedName")
+          .select("-storedName -coverStoredName")
           .lean(),
         Track.countDocuments(filter),
       ]);
@@ -420,6 +526,11 @@ export function createApp() {
         ...track,
         id: String(track._id),
         _id: undefined,
+        description: track.description ?? "",
+        tags: track.tags ?? [],
+        visibility: track.visibility ?? "private",
+        duration: track.duration ?? null,
+        hasCover: track.hasCover ?? false,
       }));
 
       console.log(`[tracks] ${publicItems.length} piste(s) envoyée(s) sur ${total}`);
@@ -438,28 +549,48 @@ export function createApp() {
   });
 
   /**
-   * Reçoit le champ multipart audio et le champ texte title.
-   * upload.single("audio") traite un seul fichier et le place dans req.file,
-   * tandis que req.body.title contient le champ texte associé.
+   * Reçoit le champ audio, les métadonnées et la pochette facultative.
+   * Les deux fichiers sont écrits sous des noms générés par le serveur.
    */
   app.post(
     "/api/tracks",
     auth,
-    upload.single("audio"),
+    upload.fields([
+      { name: "audio", maxCount: 1 },
+      { name: "cover", maxCount: 1 },
+    ]),
     async (req, res, next) => {
       try {
-        if (!req.file) {
+        const audioFile = req.files?.audio?.[0];
+        const coverFile = req.files?.cover?.[0];
+        if (!audioFile) {
+          await cleanupTrackFiles(req.files);
           console.warn(`[tracks] Upload sans fichier par ${req.auth.sub}`);
           return res.status(400).json({ message: "Fichier audio requis" });
         }
 
+        if (coverFile && coverFile.size > MAX_COVER_SIZE) {
+          await cleanupTrackFiles(req.files);
+          return res.status(413).json({ message: "La pochette ne peut pas dépasser 2 Mo" });
+        }
+
+        let metadata;
+        try {
+          metadata = parseTrackUploadMetadata(req.body, audioFile.originalname);
+        } catch (error) {
+          await cleanupTrackFiles(req.files);
+          return res.status(400).json({ message: error.message });
+        }
+
         const track = await Track.create({
           ownerId: req.auth.sub,
-          title: req.body.title || req.file.originalname,
-          originalName: req.file.originalname,
-          storedName: req.file.filename,
-          mimeType: req.file.mimetype,
-          size: req.file.size,
+          ...metadata,
+          originalName: audioFile.originalname,
+          storedName: audioFile.filename,
+          mimeType: audioFile.mimetype,
+          size: audioFile.size,
+          hasCover: Boolean(coverFile),
+          ...(coverFile ? { coverStoredName: coverFile.filename } : {}),
         });
 
         console.log(`[tracks] Upload enregistré : ${track.id}`);
@@ -469,22 +600,56 @@ export function createApp() {
 
         // Si MongoDB échoue après l'écriture sur disque, on tente de nettoyer
         // le fichier orphelin. L'erreur de nettoyage est elle aussi loguée.
-        if (req.file) {
-          const uploadedPath = path.join(UPLOADS, req.file.filename);
-          try {
-            await fsPromises.unlink(uploadedPath);
-            console.log(`[tracks] Fichier temporaire supprimé : ${uploadedPath}`);
-          } catch (cleanupError) {
-            console.error(
-              `[tracks] Impossible de supprimer le fichier temporaire ${uploadedPath}`,
-              cleanupError,
-            );
-          }
-        }
+        await cleanupTrackFiles(req.files);
         next(error);
       }
     },
   );
+
+  /** Sert la pochette d'une piste appartenant à l'utilisateur authentifié. */
+  app.get("/api/tracks/:id/cover", auth, async (req, res, next) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Pochette introuvable" });
+    }
+
+    try {
+      const track = await Track.findOne({
+        _id: req.params.id,
+        ownerId: req.auth.sub,
+      }).select("+coverStoredName");
+
+      if (!track?.hasCover || !track.coverStoredName) {
+        console.warn(`[tracks] Pochette absente ou interdite : ${req.params.id}`);
+        return res.status(404).json({ message: "Pochette introuvable" });
+      }
+
+      const extension = path.extname(track.coverStoredName).toLowerCase();
+      const mimeType = COVER_MIME_TYPES.get(extension);
+      if (!mimeType) {
+        console.error(`[tracks] Extension de pochette inattendue pour ${track.id}`);
+        return res.status(404).json({ message: "Pochette introuvable" });
+      }
+
+      const coverPath = path.join(COVERS, track.coverStoredName);
+      res.type(mimeType);
+      res.sendFile(coverPath, (error) => {
+        if (!error) {
+          console.log(`[tracks] Pochette envoyée : ${track.id}`);
+          return;
+        }
+
+        console.error(`[tracks] Erreur d'envoi de la pochette ${track.id}`, error);
+        if (res.headersSent) return;
+        if (error.statusCode === 404) {
+          return res.status(404).json({ message: "Pochette introuvable" });
+        }
+        next(error);
+      });
+    } catch (error) {
+      console.error("[tracks] Erreur de préparation de la pochette", error);
+      next(error);
+    }
+  });
 
   /** Envoie le contenu binaire d'une piste après vérification de sa propriété. */
   app.get("/api/tracks/:id/audio", auth, async (req, res, next) => {
@@ -522,7 +687,7 @@ export function createApp() {
       const track = await Track.findOneAndDelete({
         _id: req.params.id,
         ownerId: req.auth.sub,
-      }).select("+storedName");
+      }).select("+storedName +coverStoredName");
 
       if (!track) {
         console.warn(`[tracks] Suppression impossible : ${req.params.id}`);
@@ -530,15 +695,21 @@ export function createApp() {
       }
 
       const audioPath = path.join(UPLOADS, track.storedName);
+      const storedPaths = [audioPath];
+      if (track.coverStoredName) {
+        storedPaths.push(path.join(COVERS, track.coverStoredName));
+      }
       try {
-        await fsPromises.unlink(audioPath);
-        console.log(`[tracks] Fichier supprimé : ${audioPath}`);
+        await Promise.all(storedPaths.map((storedPath) => fsPromises.unlink(storedPath)));
+        for (const storedPath of storedPaths) {
+          console.log(`[tracks] Fichier supprimé : ${storedPath}`);
+        }
       } catch (error) {
         // L'exception n'est volontairement pas ignorée : l'administrateur doit
         // voir ce fichier orphelin si sa suppression échoue.
-        console.error(`[tracks] Fichier audio non supprimé : ${audioPath}`, error);
+        console.error(`[tracks] Fichier de piste non supprimé : ${audioPath}`, error);
         return res.status(500).json({
-          message: "Métadonnée supprimée, mais fichier audio non supprimé",
+          message: "Métadonnée supprimée, mais un fichier de la piste n'a pas été supprimé",
         });
       }
 
@@ -560,6 +731,7 @@ export function createApp() {
     if (
       error instanceof multer.MulterError ||
       error?.message === "Format audio non accepté" ||
+      error?.message === "Format de pochette non accepté" ||
       error?.message === "Format d'image non accepté"
     ) {
       return res.status(400).json({ message: error.message });
