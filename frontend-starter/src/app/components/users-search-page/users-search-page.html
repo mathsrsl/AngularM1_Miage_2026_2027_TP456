@@ -1,0 +1,45 @@
+<section class="card">
+  <h1>Rechercher un utilisateur</h1>
+
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    <label>
+      Nom
+      <input formControlName="q" placeholder="Ex. : Alice" />
+    </label>
+    @if (form.controls.q.touched && !form.controls.q.value.trim()) {
+      <p class="error">Saisissez un nom à rechercher.</p>
+    }
+    <button type="submit" [disabled]="loading()">
+      @if (loading()) { Recherche… } @else { Rechercher }
+    </button>
+  </form>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  @if (searched()) {
+    <p>{{ total() }} utilisateur(s) trouvé(s).</p>
+
+    <ul class="results">
+      @for (user of results(); track user.id) {
+        <li>
+          <span class="avatar-placeholder" aria-hidden="true">{{ user.name.charAt(0) }}</span>
+          <a [routerLink]="['/users', user.id]">{{ user.name }}</a>
+        </li>
+      }
+    </ul>
+
+    @if (pages() > 1) {
+      <div class="pager">
+        <button type="button" [disabled]="page() <= 1 || loading()" (click)="load(page() - 1)">
+          Précédent
+        </button>
+        <span>Page {{ page() }} / {{ pages() }}</span>
+        <button type="button" [disabled]="page() >= pages() || loading()" (click)="load(page() + 1)">
+          Suivant
+        </button>
+      </div>
+    }
+  }
+</section>

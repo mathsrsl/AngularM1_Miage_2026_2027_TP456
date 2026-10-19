@@ -34,6 +34,28 @@ describe('UserService', () => {
     req.flush({});
   });
 
+  it('search() envoie GET /api/users avec q et page', () => {
+    service.search('ali', 2).subscribe();
+
+    const req = httpTesting.expectOne((r) => r.url === '/api/users');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('q')).toBe('ali');
+    expect(req.request.params.get('page')).toBe('2');
+
+    req.flush({ items: [], page: 2, limit: 10, total: 0, pages: 1 });
+  });
+
+  it('publicProfile() lit GET /api/users/:id', () => {
+    let name = '';
+    service.publicProfile('user-1').subscribe((profile) => (name = profile.name));
+
+    const req = httpTesting.expectOne('/api/users/user-1');
+    expect(req.request.method).toBe('GET');
+
+    req.flush({ id: 'user-1', name: 'Alice', hasAvatar: false, tracks: [] });
+    expect(name).toBe('Alice');
+  });
+
   it('avatar() lit GET /api/users/:id/avatar en blob', () => {
     service.avatar('user-1').subscribe();
 

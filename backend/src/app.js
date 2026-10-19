@@ -73,6 +73,17 @@ const COVER_MIME_TYPES = new Map([
   [".webp", "image/webp"],
 ]);
 
+// Nombre d'utilisateurs renvoyés par page de recherche (U9).
+const USER_SEARCH_LIMIT = 10;
+
+/**
+ * Échappe les caractères spéciaux des expressions régulières.
+ * Le texte saisi par l'utilisateur est ainsi cherché tel quel dans MongoDB.
+ */
+export function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /**
  * Crée un jeton JWT contenant uniquement l'identité nécessaire à l'API.
  * Le mot de passe n'est jamais placé dans le token. `sub` signifie subject
@@ -496,6 +507,81 @@ export function createApp() {
       });
     } catch (error) {
       console.error("[avatar] Erreur de lecture de l'avatar", error);
+      next(error);
+    }
+  });
+
+  /**
+   * Recherche d'utilisateurs par nom (U9), 10 résultats par page.
+   * Seuls l'id, le nom et l'avatar sont renvoyés : jamais l'e-mail.
+   */
+  app.get("/api/users", auth, async (req, res, next) => {
+    try {
+      // Express peut fournir un tableau si "q" est répété : on n'accepte que du texte.
+      const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+      const page = Math.max(1, Number(req.query.page) || 1);
+      const limit = USER_SEARCH_LIMIT;
+
+      // Une recherche vide renvoie une page vide plutôt que tous les utilisateurs.
+      if (!q) {
+        console.log("[user] Recherche vide : aucune requête MongoDB");
+        return res.json({ items: [], page, limit, total: 0, pages: 1 });
+      }
+
+      // Le texte saisi est échappé : ".*" est cherché tel quel, pas comme une regex.
+      const filter = { name: { $regex: escapeRegex(q), $options: "i" } };
+      console.log(`[user] Recherche d'utilisateurs page=${page}`);
+
+      const [users, total] = await Promise.all([
+        User.find(filter)
+          .sort({ name: 1 })
+          .skip((page - 1) * limit)
+          .limit(limit),
+        User.countDocuments(filter),
+      ]);
+
+      console.log(`[user] ${users.length} utilisateur(s) trouvé(s) sur ${total}`);
+      res.json({
+        items: users.map((user) => user.toPublicProfile()),
+        page,
+        limit,
+        total,
+        pages: Math.max(1, Math.ceil(total / limit)),
+      });
+    } catch (error) {
+      console.error("[user] Erreur pendant la recherche d'utilisateurs", error);
+      next(error);
+    }
+  });
+
+  /**
+   * Profil public d'un utilisateur (U8) : id, nom, avatar et ses pistes publiques.
+   * Déclarée après /api/users/me pour que "me" ne soit pas lu comme un identifiant.
+   */
+  app.get("/api/users/:id", auth, async (req, res, next) => {
+    try {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        console.warn(`[user] Identifiant de profil invalide : ${req.params.id}`);
+        return res.status(404).json({ message: "Utilisateur inconnu" });
+      }
+
+      const user = await User.findById(req.params.id);
+      if (!user) {
+        console.warn(`[user] Profil public introuvable : ${req.params.id}`);
+        return res.status(404).json({ message: "Utilisateur inconnu" });
+      }
+
+      // Les pistes privées ne sont jamais incluses dans un profil public.
+      const tracks = await Track.find({ ownerId: user.id, visibility: "public" })
+        .sort({ createdAt: -1 });
+
+      console.log(`[user] Profil public envoyé : ${user.id} (${tracks.length} piste(s) publique(s))`);
+      res.json({
+        ...user.toPublicProfile(),
+        tracks: tracks.map((track) => track.toPublic()),
+      });
+    } catch (error) {
+      console.error("[user] Erreur de lecture du profil public", error);
       next(error);
     }
   });

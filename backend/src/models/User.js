@@ -66,4 +66,16 @@ schema.methods.toPublic = function () {
   };
 };
 
+/**
+ * Version visible par les autres utilisateurs (profil public U8, recherche U9).
+ * L'e-mail n'est visible que par son propriétaire : il n'est donc pas inclus.
+ */
+schema.methods.toPublicProfile = function () {
+  return {
+    id: this.id,
+    name: this.name,
+    hasAvatar: this.hasAvatar,
+  };
+};
+
 export const User = mongoose.model("User", schema);

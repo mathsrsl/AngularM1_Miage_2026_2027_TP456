@@ -1,0 +1,48 @@
+<section class="card">
+  <a routerLink="/users">← Retour à la recherche</a>
+
+  @if (loading()) {
+    <p>Chargement du profil…</p>
+  }
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  @if (profile(); as user) {
+    <div class="header">
+      @if (avatarUrl(); as url) {
+        <img [src]="url" [alt]="'Avatar de ' + user.name" width="96" height="96" />
+      } @else {
+        <div class="avatar-placeholder" aria-hidden="true">{{ user.name.charAt(0) }}</div>
+      }
+      <h1>{{ user.name }}</h1>
+    </div>
+
+    <h2>Pistes publiques</h2>
+    @if (user.tracks.length === 0) {
+      <p>Aucune piste publique.</p>
+    } @else {
+      <ul class="tracks">
+        @for (track of user.tracks; track track.id) {
+          <li>
+            <b>{{ track.title }}</b>
+            @if (track.duration !== null) {
+              <span class="duration">{{ formatDuration(track.duration) }}</span>
+            }
+            @if (track.description) {
+              <p>{{ track.description }}</p>
+            }
+            @if (track.tags.length) {
+              <p class="tags">
+                @for (tag of track.tags; track tag) {
+                  <span>#{{ tag }}</span>
+                }
+              </p>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

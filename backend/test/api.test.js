@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import { createApp, parseTrackUploadMetadata } from "../src/app.js";
+import jwt from "jsonwebtoken";
+import { createApp, escapeRegex, parseTrackUploadMetadata } from "../src/app.js";
 import { User } from "../src/models/User.js";
 import { Track } from "../src/models/Track.js";
 
@@ -158,4 +159,50 @@ test("la biographie est limitée à 280 caractères", async () => {
   });
 
   await assert.rejects(u.validate(), (error) => error.errors.bio !== undefined);
+});
+
+
+// Même secret que app.js lorsque JWT_SECRET n'est pas défini (tests locaux).
+function testToken() {
+  const secret = process.env.JWT_SECRET || "tp1-development-secret";
+  return jwt.sign({ sub: new mongoose.Types.ObjectId().toString() }, secret, { expiresIn: "5m" });
+}
+
+test("le profil public et la recherche n'exposent que l'id, le nom et l'avatar", () => {
+  const u = new User({ name: "Alice", email: "alice@example.com", password: "12345678", bio: "Hello" });
+
+  assert.deepEqual(Object.keys(u.toPublicProfile()).sort(), ["hasAvatar", "id", "name"]);
+  assert.equal(u.toPublicProfile().email, undefined);
+});
+
+test("escapeRegex neutralise les caractères spéciaux de la recherche", () => {
+  assert.equal(escapeRegex("a.*b"), "a\\.\\*b");
+  assert.equal(new RegExp(escapeRegex(".*")).test("Alice"), false);
+  assert.equal(new RegExp(escapeRegex("ali"), "i").test("Alice"), true);
+});
+
+test("la recherche et le profil public exigent un token", async () => {
+  const search = await fetch(`${base}/api/users?q=ali`);
+  const profile = await fetch(`${base}/api/users/${new mongoose.Types.ObjectId()}`);
+
+  assert.equal(search.status, 401);
+  assert.equal(profile.status, 401);
+});
+
+test("une recherche vide renvoie une page vide sans interroger MongoDB", async () => {
+  const response = await fetch(`${base}/api/users?q=%20`, {
+    headers: { Authorization: `Bearer ${testToken()}` },
+  });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { items: [], page: 1, limit: 10, total: 0, pages: 1 });
+});
+
+test("un identifiant de profil invalide renvoie 404", async () => {
+  const response = await fetch(`${base}/api/users/pas-un-id`, {
+    headers: { Authorization: `Bearer ${testToken()}` },
+  });
+
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { message: "Utilisateur inconnu" });
 });

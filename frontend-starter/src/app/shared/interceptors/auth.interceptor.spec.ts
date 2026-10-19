@@ -1,30 +1,42 @@
 import '../../../test-setup';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { authInterceptor } from './auth.interceptor';
 import { AuthService } from '../services/auth.service';
+
+// Le vrai module Material a besoin d'un navigateur (window.addEventListener),
+// absent des tests Node : on le remplace par une classe vide servant de jeton.
+vi.mock('@angular/material/snack-bar', () => ({ MatSnackBar: class {} }));
 
 describe('authInterceptor', () => {
   let http: HttpClient;
   let httpTesting: HttpTestingController;
   let authService: AuthService;
+  let router: Router;
+  // Faux MatSnackBar : on vérifie seulement que le pop-up est demandé.
+  const snackBar = { open: vi.fn() };
 
   beforeEach(() => {
+    snackBar.open.mockClear();
     TestBed.configureTestingModule({
       providers: [
         AuthService,
         provideRouter([]),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        { provide: MatSnackBar, useValue: snackBar },
       ],
     });
 
     http = TestBed.inject(HttpClient);
     httpTesting = TestBed.inject(HttpTestingController);
     authService = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     localStorage.clear();
   });
 
@@ -70,5 +82,32 @@ describe('authInterceptor', () => {
 
     expect(status).toBe(401);
     expect(authService.token()).toBe('fake-token-abc');
+    expect(snackBar.open).not.toHaveBeenCalled();
+  });
+
+  it('affiche « Session expirée », déconnecte et redirige vers /login sur un 401', () => {
+    authService.token.set('fake-token-abc');
+
+    http.get('/api/tracks').subscribe({ error: () => {} });
+    httpTesting.expectOne('/api/tracks')
+      .flush({ message: 'Jeton invalide ou expiré' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(snackBar.open).toHaveBeenCalledTimes(1);
+    expect(snackBar.open.mock.calls[0][0]).toBe('Session expirée');
+    expect(authService.token()).toBeNull();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
+  });
+
+  it("n'affiche le pop-up qu'une fois quand plusieurs requêtes échouent en 401", () => {
+    authService.token.set('fake-token-abc');
+
+    http.get('/api/tracks').subscribe({ error: () => {} });
+    http.get('/api/users/me').subscribe({ error: () => {} });
+    const unauthorized = { status: 401, statusText: 'Unauthorized' };
+    httpTesting.expectOne('/api/tracks').flush({}, unauthorized);
+    httpTesting.expectOne('/api/users/me').flush({}, unauthorized);
+
+    expect(snackBar.open).toHaveBeenCalledTimes(1);
+    expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
   });
 });

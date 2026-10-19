@@ -1,11 +1,26 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { User } from '../models/user.model';
+import { Page } from '../models/page.model';
+import { PublicUser } from '../models/public-user.model';
+import { PublicProfile } from '../models/public-profile.model';
 
-/** Gère l'avatar : envoi de l'image et lecture authentifiée. */
+/** Gère l'avatar, la recherche d'utilisateurs et les profils publics. */
 @Injectable({ providedIn: 'root' })
 export class UserService {
   private readonly http = inject(HttpClient);
+
+  /** Recherche des utilisateurs par nom (U9), 10 résultats par page. */
+  search(q: string, page = 1) {
+    return this.http.get<Page<PublicUser>>('/api/users', {
+      params: { q, page },
+    });
+  }
+
+  /** Lit le profil public d'un utilisateur et ses pistes publiques (U8). */
+  publicProfile(userId: string) {
+    return this.http.get<PublicProfile>(`/api/users/${userId}`);
+  }
 
   /** Envoie l'image dans le champ multipart "avatar". */
   uploadAvatar(file: File) {
