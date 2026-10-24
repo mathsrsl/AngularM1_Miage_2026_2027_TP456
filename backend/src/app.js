@@ -737,6 +737,48 @@ export function createApp() {
     }
   });
 
+  /** Télécharge l'original pour son propriétaire ou tout utilisateur si la piste est publique. */
+  app.get("/api/tracks/:id/download", auth, async (req, res, next) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Fichier introuvable" });
+    }
+
+    try {
+      const track = await Track.findById(req.params.id).select("+storedName");
+      const isOwner = track && String(track.ownerId) === String(req.auth.sub);
+
+      if (!track || (!isOwner && track.visibility !== "public")) {
+        console.warn(`[tracks] Téléchargement introuvable ou interdit : ${req.params.id}`);
+        return res.status(404).json({ message: "Fichier introuvable" });
+      }
+
+      const downloadName = track.originalName
+        .replace(/\\/g, "/")
+        .split("/")
+        .pop()
+        ?.replace(/[\u0000-\u001f\u007f]/g, "_")
+        .trim() || "piste-audio";
+      const audioPath = path.join(UPLOADS, track.storedName);
+
+      res.download(audioPath, downloadName, (error) => {
+        if (!error) {
+          console.log(`[tracks] Téléchargement envoyé : ${track.id}`);
+          return;
+        }
+
+        console.error(`[tracks] Erreur d'envoi du téléchargement ${track.id}`, error);
+        if (res.headersSent) return;
+        if (error.statusCode === 404) {
+          return res.status(404).json({ message: "Fichier introuvable" });
+        }
+        next(error);
+      });
+    } catch (error) {
+      console.error("[tracks] Erreur de préparation du téléchargement", error);
+      next(error);
+    }
+  });
+
   /** Envoie le contenu binaire d'une piste après vérification de sa propriété. */
   app.get("/api/tracks/:id/audio", auth, async (req, res, next) => {
     try {

@@ -44,6 +44,13 @@ export class TrackService {
     });
   }
 
+  download(id: string) {
+    return this.http.get(`/api/tracks/${id}/download`, {
+      responseType: 'blob',
+      observe: 'response',
+    });
+  }
+
   delete(id: string) {
     return this.http.delete(`/api/tracks/${id}`);
   }

@@ -19,6 +19,7 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | GET | `/tracks?page=1&limit=5` | JWT | `Page<Track>` |
 | POST | `/tracks` | multipart + JWT : `audio` (MP3/WAV/OGG/M4A, 25 Mo max.), `title` (1–120 caractères, nom original par défaut), `description` (facultative, 1 000 caractères max.), `tags` (facultatif, tableau JSON de 10 chaînes max. de 30 caractères), `visibility` (`private` par défaut ou `public`), `duration` (durée facultative en secondes), `cover` (PNG/JPEG/WebP facultative, 2 Mo max.) | `201 Track` incluant les métadonnées et `hasCover` ; `400` validation ou format refusé ; `401` non authentifié ; `413` fichier trop volumineux |
 | GET | `/tracks/:id/audio` | JWT | flux audio |
+| GET | `/tracks/:id/download` | JWT + identifiant de piste, sans corps | `200` fichier audio avec `Content-Disposition: attachment` et nom d'origine ; propriétaire ou piste publique ; `401` non authentifié ; `404` piste absente, privée pour un autre utilisateur ou fichier absent ; `500` erreur de lecture disque |
 | GET | `/tracks/:id/cover` | JWT + identifiant de piste | image (`Content-Type` PNG/JPEG/WebP) ; `401` non authentifié ; `404` si la piste n'appartient pas à l'utilisateur, si elle n'a pas de pochette ou si le fichier est absent |
 | DELETE | `/tracks/:id` | JWT | `204` (bonus) |
 

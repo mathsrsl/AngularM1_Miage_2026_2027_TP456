@@ -36,6 +36,7 @@ export class TracksPageComponent implements OnDestroy {
   private durationObjectUrl: string | null = null;
 
   readonly deletingId = signal<string | null>(null);
+  readonly downloadingId = signal<string | null>(null);
 
   readonly tracks = signal<Track[]>([]);
   readonly coverUrls = signal<Record<string, string>>({});
@@ -423,6 +424,65 @@ export class TracksPageComponent implements OnDestroy {
   onPlaybackEnded(): void {
     this.playingTrack.set(null);
     this.audioTrackId.set(null);
+  }
+
+  download(track: Track): void {
+    if (this.downloadingId()) return;
+    this.downloadingId.set(track.id);
+
+    this.service.download(track.id).subscribe({
+      next: (response) => {
+        const blob = response.body;
+        if (!blob) {
+          this.snackBar.open('Le fichier téléchargé est vide.', 'Fermer', { duration: 4000 });
+          this.downloadingId.set(null);
+          return;
+        }
+
+        const objectUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = this.downloadFilename(
+          response.headers.get('Content-Disposition'),
+          track.originalName,
+        );
+        anchor.hidden = true;
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+
+        this.snackBar.open('Téléchargement lancé.', 'OK', { duration: 2500 });
+        this.downloadingId.set(null);
+      },
+      error: (err) => {
+        console.error('[TracksPage] Téléchargement impossible', err);
+        const message = err.status === 404
+          ? 'Fichier introuvable ou accès refusé.'
+          : 'Impossible de télécharger ce fichier.';
+        this.snackBar.open(message, 'Fermer', { duration: 5000 });
+        this.downloadingId.set(null);
+      },
+    });
+  }
+
+  private downloadFilename(contentDisposition: string | null, fallback: string): string {
+    let name = contentDisposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]?.trim();
+    if (name) {
+      try {
+        name = decodeURIComponent(name.replace(/^"|"$/g, ''));
+      } catch {
+        name = undefined;
+      }
+    }
+    name ??= contentDisposition?.match(/filename="?([^";]+)"?/i)?.[1];
+    const safeName = (name ?? fallback)
+      .replace(/\\/g, '/')
+      .split('/')
+      .pop()
+      ?.replace(/[\u0000-\u001f\u007f]/g, '_')
+      .trim();
+    return safeName || 'piste-audio';
   }
 
   play(track: Track): void {

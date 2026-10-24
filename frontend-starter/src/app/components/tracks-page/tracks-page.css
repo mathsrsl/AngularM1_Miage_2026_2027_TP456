@@ -248,6 +248,13 @@
 .btn-play svg { fill: currentColor; }
 .btn-play:hover:not(:disabled) { background: #155c49; transform: scale(1.04); }
 .btn-play.is-playing { background: #123d32; }
+.btn-download {
+  width: 34px; height: 34px; padding: 0;
+  color: #245544; background: #e8f1ed; border: 1px solid #d5e4dc; border-radius: 50%;
+}
+.btn-download svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.btn-download:hover:not(:disabled) { background: #dcece4; }
+.btn-download:disabled { opacity: 0.55; cursor: wait; }
 .btn-delete {
   width: 34px; height: 34px; padding: 0;
   color: #a43b3b; background: #fdf2f2; border: 1px solid #efdada; border-radius: 50%;

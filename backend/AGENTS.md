@@ -22,4 +22,5 @@ modification.
 - Pour Multer, limiter la taille, contrôler le type de fichier et sécuriser le nom de stockage.
 - Ne jamais journaliser de mot de passe, secret JWT, token ou URI MongoDB.
 - Conserver les logs utiles pour suivre les opérations et les erreurs.
+- Après toute modification de route, rappeler que `npm start` lance Node sans rechargement automatique : redémarrer le backend et vérifier que la nouvelle route est enregistrée avant de conclure. Pour une route protégée, une requête sans jeton doit renvoyer `401` ; un `404` indique que le processus actif n'a probablement pas chargé la route.
 - Après une modification : lancer les tests disponibles, vérifier les réponses HTTP et expliquer les résultats.
