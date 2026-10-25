@@ -16,11 +16,21 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | GET | `/users?q=&page=1` | JWT ; `q` : texte cherché dans le nom (insensible à la casse, caractères spéciaux pris littéralement) ; `page` facultatif (1 par défaut) ; 10 résultats par page | `200 Page<PublicUser>` triée par nom ; `q` absent ou vide → page vide `{items:[],page,limit:10,total:0,pages:1}` ; `401` non authentifié |
 | GET | `/users/:id` | JWT + identifiant d'utilisateur | `200 PublicProfile` = `PublicUser` + `tracks` (pistes `public` uniquement, plus récentes d'abord) ; `401` non authentifié ; `404` identifiant invalide ou utilisateur inconnu |
 | GET | `/users/:id/avatar` | JWT | image (`Content-Type` selon le format) ; `404` si l'utilisateur n'a pas d'avatar |
+| GET | `/friends` | JWT | `200 {items: PublicUser[]}` amis acceptés, sans e-mail |
+| GET | `/friends/requests` | JWT | `200 {incoming: FriendshipRequest[], outgoing: FriendshipRequest[]}` demandes en attente avec `id`, `createdAt` et utilisateur public |
+| POST | `/friends/requests` | `{recipientId}` + JWT | `201 {id,status:"pending"}` ; `400` identifiant invalide ou auto-invitation ; `404` utilisateur absent ; `409` amitié/demande déjà existante |
+| PATCH | `/friends/requests/:id` | `{status:"accepted"|"declined"}` + JWT (destinataire uniquement) | `200 {id,status}` ; `400` réponse invalide ; `404` demande absente ou non reçue par l'utilisateur |
+| DELETE | `/friends/:userId` | JWT | `204` et révocation des partages entre les deux utilisateurs ; `404` relation absente |
 | GET | `/tracks?page=1&limit=5` | JWT | `Page<Track>` |
 | POST | `/tracks` | multipart + JWT : `audio` (MP3/WAV/OGG/M4A, 25 Mo max.), `title` (1–120 caractères, nom original par défaut), `description` (facultative, 1 000 caractères max.), `tags` (facultatif, tableau JSON de 10 chaînes max. de 30 caractères), `visibility` (`private` par défaut ou `public`), `duration` (durée facultative en secondes), `cover` (PNG/JPEG/WebP facultative, 2 Mo max.) | `201 Track` incluant les métadonnées et `hasCover` ; `400` validation ou format refusé ; `401` non authentifié ; `413` fichier trop volumineux |
-| GET | `/tracks/:id/audio` | JWT | flux audio |
-| GET | `/tracks/:id/download` | JWT + identifiant de piste, sans corps | `200` fichier audio avec `Content-Disposition: attachment` et nom d'origine ; propriétaire ou piste publique ; `401` non authentifié ; `404` piste absente, privée pour un autre utilisateur ou fichier absent ; `500` erreur de lecture disque |
-| GET | `/tracks/:id/cover` | JWT + identifiant de piste | image (`Content-Type` PNG/JPEG/WebP) ; `401` non authentifié ; `404` si la piste n'appartient pas à l'utilisateur, si elle n'a pas de pochette ou si le fichier est absent |
+| GET | `/tracks/:id/audio` | JWT | flux audio pour le propriétaire, une piste publique ou un destinataire ayant encore un partage et une amitié acceptée ; `404` sinon |
+| GET | `/tracks/:id/download` | JWT + identifiant de piste, sans corps | `200` fichier audio avec `Content-Disposition: attachment` et nom d'origine ; propriétaire, piste publique ou destinataire ayant encore un partage et une amitié acceptée ; `401` non authentifié ; `404` piste absente, non accessible ou fichier absent ; `500` erreur de lecture disque |
+| GET | `/tracks/:id/cover` | JWT + identifiant de piste | image (`Content-Type` PNG/JPEG/WebP) pour le propriétaire, les pistes publiques ou un destinataire avec accès actif ; `404` si absente ou non accessible |
+| GET | `/tracks/:id/shares` | JWT + identifiant de piste (propriétaire uniquement) | `200 {items:[{user:PublicUser,createdAt}],visibility}` ; `404` piste absente ou non détenue |
+| POST | `/tracks/:id/shares` | `{recipientIds:string[]}` + JWT (propriétaire uniquement) | `200 {createdCount,recipientCount}` ; idempotent ; `400` liste invalide/auto-partage ; `403` destinataire non ami accepté ; `404` piste ou utilisateur absent |
+| DELETE | `/tracks/:id/shares/:userId` | JWT (propriétaire uniquement) | `204` ; `404` piste absente ou non détenue |
+| DELETE | `/tracks/:id/shares` | JWT (propriétaire uniquement) | `204`, arrête tous les partages ; `404` piste absente ou non détenue |
+| GET | `/shares/received?page=1` | JWT ; 10 résultats par page | `200 Page<SharedTrack>` avec propriétaire et date de partage ; pistes supprimées ou accès révoqués non exposés |
 | DELETE | `/tracks/:id` | JWT | `204` (bonus) |
 
 `PublicUser` contient uniquement `id`, `name` et `hasAvatar` (l'avatar se lit via `GET /users/:id/avatar`) : l'e-mail et la biographie ne sont jamais exposés aux autres utilisateurs.

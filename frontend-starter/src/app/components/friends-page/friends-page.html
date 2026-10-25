@@ -1,0 +1,99 @@
+<section class="friends-page">
+  <header class="page-heading">
+    <p class="eyebrow">COMMUNAUTÉ</p>
+    <h1>Amis</h1>
+    <p>Invitez des guitaristes et gérez les demandes d’amitié.</p>
+  </header>
+
+  @if (loading()) { <p role="status">Chargement des relations…</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
+  @if (success()) { <p class="success" role="status">{{ success() }}</p> }
+
+  <div class="friends-grid">
+    <article class="panel">
+      <h2>Rechercher une personne</h2>
+      <form [formGroup]="searchForm" (ngSubmit)="search(1)">
+        <label for="friend-search">Nom</label>
+        <div class="search-controls">
+          <input id="friend-search" formControlName="q" placeholder="Ex. : Alice" />
+          <button type="submit" [disabled]="searching()">{{ searching() ? 'Recherche…' : 'Rechercher' }}</button>
+        </div>
+      </form>
+      @if (searchForm.controls.q.touched && !searchForm.controls.q.value.trim()) {
+        <p class="error">Saisissez un nom à rechercher.</p>
+      }
+      @if (searchError()) { <p class="error">{{ searchError() }}</p> }
+      <ul class="people-list">
+        @for (user of results(); track user.id) {
+          <li>
+            <span class="avatar" aria-hidden="true">{{ user.name.charAt(0) }}</span>
+            <a [routerLink]="['/users', user.id]">{{ user.name }}</a>
+            <button type="button" [disabled]="sendingId() !== null" (click)="sendRequest(user)">
+              {{ sendingId() === user.id ? 'Envoi…' : 'Inviter' }}
+            </button>
+          </li>
+        } @empty {
+          @if (!searching() && searchError() === '' && searchForm.controls.q.value.trim()) {
+            <li class="empty">Aucun résultat. Lancez une recherche pour trouver une personne.</li>
+          }
+        }
+      </ul>
+      @if (pages() > 1) {
+        <div class="pager">
+          <button type="button" (click)="search(page() - 1)" [disabled]="page() <= 1 || searching()">Précédent</button>
+          <span>Page {{ page() }} / {{ pages() }}</span>
+          <button type="button" (click)="search(page() + 1)" [disabled]="page() >= pages() || searching()">Suivant</button>
+        </div>
+      }
+    </article>
+
+    <article class="panel">
+      <h2>Demandes reçues <span class="count">{{ requests().incoming.length }}</span></h2>
+      <ul class="people-list">
+        @for (request of requests().incoming; track request.id) {
+          <li>
+            <span class="avatar" aria-hidden="true">{{ request.user?.name?.charAt(0) ?? '?' }}</span>
+            @if (request.user; as user) { <a [routerLink]="['/users', user.id]">{{ user.name }}</a> }
+            <div class="request-actions">
+              <button type="button" (click)="respond(request, 'accepted')" [disabled]="actingRequestId() !== null">Accepter</button>
+              <button type="button" class="subtle" (click)="respond(request, 'declined')" [disabled]="actingRequestId() !== null">Refuser</button>
+            </div>
+          </li>
+        } @empty {
+          <li class="empty">Aucune demande reçue.</li>
+        }
+      </ul>
+
+      <h2>Invitations envoyées <span class="count">{{ requests().outgoing.length }}</span></h2>
+      <ul class="people-list">
+        @for (request of requests().outgoing; track request.id) {
+          <li>
+            <span class="avatar" aria-hidden="true">{{ request.user?.name?.charAt(0) ?? '?' }}</span>
+            @if (request.user; as user) { <a [routerLink]="['/users', user.id]">{{ user.name }}</a> }
+            <span class="pending">En attente</span>
+          </li>
+        } @empty {
+          <li class="empty">Aucune invitation en attente.</li>
+        }
+      </ul>
+    </article>
+  </div>
+
+  <article class="panel friend-panel">
+    <h2>Mes amis <span class="count">{{ friends().length }}</span></h2>
+    <ul class="people-list">
+      @for (friend of friends(); track friend.id) {
+        <li>
+          <span class="avatar" aria-hidden="true">{{ friend.name.charAt(0) }}</span>
+          <a [routerLink]="['/users', friend.id]">{{ friend.name }}</a>
+          <button type="button" class="subtle" (click)="removeFriend(friend)" [disabled]="removingId() !== null">
+            {{ removingId() === friend.id ? 'Suppression…' : 'Retirer' }}
+          </button>
+        </li>
+      } @empty {
+        <li class="empty">Vous n’avez pas encore d’amis. Recherchez une personne pour l’inviter.</li>
+      }
+    </ul>
+  </article>
+</section>

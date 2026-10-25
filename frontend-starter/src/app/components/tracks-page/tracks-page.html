@@ -127,6 +127,7 @@
       }
       <div class="track-list">
         @for (track of tracks(); track track.id) {
+          <div class="track-entry">
           <article class="track-row" [class.playing]="playingTrack()?.id === track.id">
             <div class="track-cover" aria-hidden="true">
               <img [src]="coverUrl(track)" alt="" />
@@ -163,6 +164,14 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8c0-.8.9-1.3 1.6-.9l11 7.2a1.1 1.1 0 0 1 0 1.8l-11 7.2c-.7.4-1.6-.1-1.6-.9z"/></svg>
                 }
               </button>
+              @if (track.visibility === 'private') {
+                <button type="button" class="btn-share" (click)="toggleSharePanel(track)"
+                  [attr.aria-expanded]="sharingTrackId() === track.id"
+                  [attr.aria-label]="'Gérer le partage de ' + track.title"
+                  [title]="sharingTrackId() === track.id ? 'Fermer les partages' : 'Partager avec des amis'">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/></svg>
+                </button>
+              }
               <button type="button" class="btn-download" (click)="download(track)"
                 [disabled]="downloadingId() !== null"
                 [attr.aria-label]="'Télécharger ' + track.title"
@@ -182,6 +191,64 @@
               </button>
             </div>
           </article>
+          @if (sharingTrackId() === track.id) {
+            <section class="track-share-panel" [attr.aria-label]="'Partage de ' + track.title">
+              <div class="share-panel-heading">
+                <div>
+                  <h4>Accès à cette piste</h4>
+                  <p>Seuls vos amis acceptés peuvent lire ou télécharger cette piste privée.</p>
+                </div>
+                <a routerLink="/friends">Gérer mes amis</a>
+              </div>
+              @if (shareError()) { <p class="error" role="alert">{{ shareError() }}</p> }
+              @if (shareLoading()) {
+                <p>Chargement des amis et des partages…</p>
+              } @else {
+                <div class="share-columns">
+                  <div>
+                    <h5>Personnes qui ont accès <span class="count">{{ trackShares().length }}</span></h5>
+                    <ul class="share-list">
+                      @for (share of trackShares(); track share.user.id) {
+                        <li>
+                          <span>{{ share.user.name }}</span>
+                          <button type="button" class="text-button" (click)="revokeShare(track, share)">Retirer</button>
+                        </li>
+                      } @empty {
+                        <li class="share-empty">Aucun partage actif.</li>
+                      }
+                    </ul>
+                    @if (trackShares().length > 0) {
+                      <button type="button" class="subtle-button" (click)="revokeAllShares(track)">Arrêter tous les partages</button>
+                    }
+                  </div>
+                  <div>
+                    <h5>Partager avec des amis</h5>
+                    <ul class="share-list selectable">
+                      @for (friend of shareFriends(); track friend.id) {
+                        @if (!isSharedWith(friend.id)) {
+                          <li>
+                            <label>
+                              <input type="checkbox" [checked]="selectedShareIds().includes(friend.id)"
+                                (change)="toggleShareRecipient(friend.id, $event)" />
+                              {{ friend.name }}
+                            </label>
+                          </li>
+                        }
+                      } @empty {
+                        <li class="share-empty">Ajoutez d’abord des amis pour partager une piste.</li>
+                      }
+                    </ul>
+                    @if (shareFriends().length > 0) {
+                      <button type="button" (click)="shareSelected(track)" [disabled]="shareSaving()">
+                        {{ shareSaving() ? 'Partage…' : 'Partager la sélection' }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </section>
+          }
+          </div>
         } @empty {
           <p>Aucune piste dans votre bibliothèque.</p>
         }

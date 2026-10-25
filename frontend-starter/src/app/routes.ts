@@ -6,6 +6,8 @@ import { RegisterPageComponent } from './components/register-page/register-page'
 import { TracksPageComponent } from './components/tracks-page/tracks-page';
 import { UsersSearchPageComponent } from './components/users-search-page/users-search-page';
 import { PublicProfilePageComponent } from './components/public-profile-page/public-profile-page';
+import { FriendsPageComponent } from './components/friends-page/friends-page';
+import { SharedTracksPageComponent } from './components/shared-tracks-page/shared-tracks-page';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'tracks' },
@@ -15,5 +17,7 @@ export const routes: Routes = [
   { path: 'tracks', component: TracksPageComponent, canActivate: [authGuard] },
   { path: 'users', component: UsersSearchPageComponent, canActivate: [authGuard] },
   { path: 'users/:id', component: PublicProfilePageComponent, canActivate: [authGuard] },
+  { path: 'friends', component: FriendsPageComponent, canActivate: [authGuard] },
+  { path: 'shared', component: SharedTracksPageComponent, canActivate: [authGuard] },
   { path: '**', redirectTo: 'tracks' },
 ];

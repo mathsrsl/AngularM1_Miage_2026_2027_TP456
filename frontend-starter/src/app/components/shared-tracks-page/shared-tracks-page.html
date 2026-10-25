@@ -1,0 +1,59 @@
+<section class="shared-page">
+  <header class="page-heading">
+    <p class="eyebrow">BIBLIOTHÈQUE</p>
+    <h1>Partagés avec moi</h1>
+    <p>Les pistes que vos amis vous ont confiées.</p>
+  </header>
+
+  @if (loading()) { <p role="status">Chargement des pistes partagées…</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (!loading() && !error()) { <p class="result-count">{{ total() }} piste(s) partagée(s)</p> }
+
+  <div class="shared-list">
+    @for (track of tracks(); track track.id) {
+      <article class="shared-track">
+        <div class="cover">
+          <img [src]="coverUrl(track)" alt="" />
+        </div>
+        <div class="track-info">
+          <h2>{{ track.title }}</h2>
+          <p class="owner">Partagée par {{ track.owner?.name ?? 'un utilisateur' }} · {{ formatDate(track.sharedAt) }}</p>
+          <p class="file-meta">{{ track.originalName }} · {{ (track.size / 1024 / 1024).toFixed(2) }} Mo · {{ formatDuration(track.duration) }}</p>
+          @if (track.description) { <p class="description">{{ track.description }}</p> }
+          @if (track.tags.length) {
+            <ul class="tags" aria-label="Tags">
+              @for (tag of track.tags; track tag) { <li>{{ tag }}</li> }
+            </ul>
+          }
+        </div>
+        <div class="actions">
+          <button type="button" class="play" (click)="togglePlayback(track)"
+            [attr.aria-label]="(playingTrackId() === track.id ? 'Mettre en pause ' : 'Lire ') + track.title">
+            @if (playingTrackId() === track.id) { Ⅱ } @else { ▶ }
+          </button>
+          <button type="button" class="download" (click)="download(track)"
+            [disabled]="downloadingId() !== null" [attr.aria-label]="'Télécharger ' + track.title">
+            {{ downloadingId() === track.id ? '…' : '↓' }}
+          </button>
+        </div>
+      </article>
+    } @empty {
+      @if (!loading() && !error()) {
+        <p class="empty">Aucune piste n’a été partagée avec vous.</p>
+      }
+    }
+  </div>
+
+  @if (audioUrl()) {
+    <audio #audioPlayer [src]="audioUrl()" controls autoplay (play)="onPlaybackStarted()"
+      (pause)="onPlaybackPaused()" (ended)="onPlaybackEnded()"></audio>
+  }
+
+  @if (pages() > 1) {
+    <nav class="pager" aria-label="Pages des pistes partagées">
+      <button type="button" (click)="load(page() - 1)" [disabled]="page() <= 1 || loading()">Précédent</button>
+      <span>Page {{ page() }} / {{ pages() }}</span>
+      <button type="button" (click)="load(page() + 1)" [disabled]="page() >= pages() || loading()">Suivant</button>
+    </nav>
+  }
+</section>

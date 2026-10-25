@@ -6,6 +6,8 @@
   <nav aria-label="Navigation principale">
     @if (auth.token()) {
       <a routerLink="/tracks">Backing tracks</a>
+      <a routerLink="/shared">Partagés avec moi</a>
+      <a routerLink="/friends">Amis</a>
       <a routerLink="/users">Utilisateurs</a>
       <a routerLink="/profile">Profil</a>
       <button type="button" (click)="logout()">Déconnexion</button>

@@ -1,10 +1,15 @@
 import { Component, inject, signal, OnDestroy, ViewChild, ElementRef, ChangeDetectorRef, DestroyRef } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpEventType } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Track } from '../../shared/models/track.model';
 import { TrackService } from '../../shared/services/track.service';
+import { FriendshipService } from '../../shared/services/friendship.service';
+import { ShareService } from '../../shared/services/share.service';
+import { PublicUser } from '../../shared/models/public-user.model';
+import { TrackShare } from '../../shared/models/share.model';
 import { trackTagsValidator } from '../../shared/validators/track-upload.validators';
 
 const AUDIO_TYPES = new Set([
@@ -20,12 +25,14 @@ const AUDIO_MAX_SIZE = 25 * 1024 * 1024;
 const COVER_MAX_SIZE = 2 * 1024 * 1024;
 
 @Component({
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
 })
 export class TracksPageComponent implements OnDestroy {
   private readonly service = inject(TrackService);
+  private readonly friendshipService = inject(FriendshipService);
+  private readonly shareService = inject(ShareService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -37,6 +44,13 @@ export class TracksPageComponent implements OnDestroy {
 
   readonly deletingId = signal<string | null>(null);
   readonly downloadingId = signal<string | null>(null);
+  readonly sharingTrackId = signal<string | null>(null);
+  readonly shareFriends = signal<PublicUser[]>([]);
+  readonly trackShares = signal<TrackShare[]>([]);
+  readonly selectedShareIds = signal<string[]>([]);
+  readonly shareLoading = signal(false);
+  readonly shareSaving = signal(false);
+  readonly shareError = signal('');
 
   readonly tracks = signal<Track[]>([]);
   readonly coverUrls = signal<Record<string, string>>({});
@@ -483,6 +497,112 @@ export class TracksPageComponent implements OnDestroy {
       ?.replace(/[\u0000-\u001f\u007f]/g, '_')
       .trim();
     return safeName || 'piste-audio';
+  }
+
+  toggleSharePanel(track: Track): void {
+    if (this.sharingTrackId() === track.id) {
+      this.sharingTrackId.set(null);
+      return;
+    }
+    this.sharingTrackId.set(track.id);
+    this.selectedShareIds.set([]);
+    this.shareError.set('');
+    this.shareLoading.set(true);
+    let completed = 0;
+    const finish = () => {
+      completed += 1;
+      if (completed === 2) this.shareLoading.set(false);
+    };
+
+    this.friendshipService.list().subscribe({
+      next: (response) => this.shareFriends.set(response.items),
+      error: (err) => {
+        console.error('[TracksPage] Amis impossibles à charger pour le partage', err);
+        this.shareError.set('Impossible de charger vos amis.');
+        finish();
+      },
+      complete: finish,
+    });
+    this.refreshTrackShares(track, finish);
+  }
+
+  toggleShareRecipient(userId: string, event: Event): void {
+    const selected = new Set(this.selectedShareIds());
+    if ((event.target as HTMLInputElement).checked) selected.add(userId);
+    else selected.delete(userId);
+    this.selectedShareIds.set([...selected]);
+  }
+
+  isSharedWith(userId: string): boolean {
+    return this.trackShares().some((share) => share.user.id === userId);
+  }
+
+  shareSelected(track: Track): void {
+    const recipientIds = this.selectedShareIds();
+    if (!recipientIds.length) {
+      this.shareError.set('Sélectionnez au moins un ami.');
+      return;
+    }
+    this.shareSaving.set(true);
+    this.shareError.set('');
+    this.shareService.share(track.id, recipientIds).subscribe({
+      next: (response) => {
+        this.shareSaving.set(false);
+        this.selectedShareIds.set([]);
+        this.snackBar.open(
+          response.createdCount
+            ? `Piste partagée avec ${response.createdCount} ami(s).`
+            : 'Ces amis ont déjà accès à la piste.',
+          'OK',
+          { duration: 3500 },
+        );
+        this.refreshTrackShares(track);
+      },
+      error: (err) => {
+        console.error('[TracksPage] Partage impossible', err);
+        this.shareSaving.set(false);
+        this.shareError.set(err.error?.message ?? 'Impossible de partager cette piste.');
+      },
+    });
+  }
+
+  revokeShare(track: Track, share: TrackShare): void {
+    this.shareService.revoke(track.id, share.user.id).subscribe({
+      next: () => {
+        this.snackBar.open('Partage arrêté.', 'OK', { duration: 3000 });
+        this.refreshTrackShares(track);
+      },
+      error: (err) => {
+        console.error('[TracksPage] Révocation du partage impossible', err);
+        this.shareError.set(err.error?.message ?? 'Impossible d’arrêter ce partage.');
+      },
+    });
+  }
+
+  revokeAllShares(track: Track): void {
+    if (!confirm(`Arrêter tous les partages de « ${track.title} » ?`)) return;
+    this.shareService.revokeAll(track.id).subscribe({
+      next: () => {
+        this.trackShares.set([]);
+        this.snackBar.open('Tous les partages ont été arrêtés.', 'OK', { duration: 3000 });
+      },
+      error: (err) => {
+        console.error('[TracksPage] Révocation des partages impossible', err);
+        this.shareError.set(err.error?.message ?? 'Impossible d’arrêter les partages.');
+      },
+    });
+  }
+
+  private refreshTrackShares(track: Track, complete?: () => void): void {
+    this.shareService.listForTrack(track.id).subscribe({
+      next: (response) => this.trackShares.set(response.items),
+      error: (err) => {
+        console.error('[TracksPage] Destinataires impossibles à charger', err);
+        this.shareError.set('Impossible de charger les personnes ayant accès.');
+        complete?.();
+      },
+      complete,
+    });
   }
 
   play(track: Track): void {

@@ -3,9 +3,10 @@
 ## Socle actuel
 
 - Frontend Angular 22 standalone : inscription, connexion JWT, profil, pages protégées, liste paginée des pistes, upload avec progression, lecture audio et suppression.
-- Backend Express 5 : authentification JWT (2 h), routes utilisateurs et pistes, Multer pour l'upload (25 Mo, formats audio autorisés), streaming et suppression.
-- MongoDB via Mongoose conserve utilisateurs et métadonnées ; les octets audio sont stockés dans `backend/data/uploads/`.
-- Les pistes sont actuellement privées et accessibles à leur propriétaire ; les données d'upload sont limitées au titre et au fichier.
+- Backend Express 5 : authentification JWT (2 h), routes utilisateurs, pistes, amitiés et partages, Multer pour l'upload (25 Mo, formats audio autorisés), streaming et suppression.
+- MongoDB via Mongoose conserve utilisateurs, métadonnées, amitiés et partages ; les octets audio sont stockés dans `backend/data/uploads/`.
+- Les pistes peuvent être privées ou publiques. Une piste privée partagée est accessible au destinataire tant que l'amitié est acceptée et que le partage existe ; lecture, pochette et téléchargement appliquent la même règle d'accès.
+- L'interface protégée comprend la recherche/invitation d'amis, la gestion des accès aux pistes et la page « Partagés avec moi ». Les notifications P5, playlists et recherche avancée restent à faire.
 
 ## Architecture et commandes
 

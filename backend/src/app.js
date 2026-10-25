@@ -9,6 +9,8 @@ import crypto from "node:crypto";
 import mongoose from "mongoose";
 import { User } from "./models/User.js";
 import { Track } from "./models/Track.js";
+import { Friendship } from "./models/Friendship.js";
+import { Share } from "./models/Share.js";
 
 // Les fichiers audio restent sur le disque du serveur dans ce TP.
 // MongoDB ne conserve que leurs métadonnées : titre, nom, taille, etc.
@@ -75,6 +77,32 @@ const COVER_MIME_TYPES = new Map([
 
 // Nombre d'utilisateurs renvoyés par page de recherche (U9).
 const USER_SEARCH_LIMIT = 10;
+const SHARED_TRACKS_LIMIT = 10;
+
+function friendshipPairKey(firstId, secondId) {
+  return [String(firstId).toLowerCase(), String(secondId).toLowerCase()].sort().join(":");
+}
+
+function publicUser(user) {
+  if (!user) return null;
+  return {
+    id: String(user._id),
+    name: user.name,
+    hasAvatar: user.hasAvatar ?? false,
+  };
+}
+
+/** Un destinataire conserve l'accès seulement tant que le partage et l'amitié sont actifs. */
+async function canReadTrack(track, userId) {
+  if (String(track.ownerId) === String(userId) || track.visibility === "public") return true;
+
+  const pairKey = friendshipPairKey(track.ownerId, userId);
+  const [share, friendship] = await Promise.all([
+    Share.exists({ trackId: track._id, ownerId: track.ownerId, recipientId: userId }),
+    Friendship.exists({ pairKey, status: "accepted" }),
+  ]);
+  return Boolean(share && friendship);
+}
 
 /**
  * Échappe les caractères spéciaux des expressions régulières.
@@ -586,6 +614,214 @@ export function createApp() {
     }
   });
 
+  /** Liste des amis acceptés, sans données privées de leur profil. */
+  app.get("/api/friends", auth, async (req, res, next) => {
+    try {
+      const userId = req.auth.sub;
+      const relations = await Friendship.find({
+        status: "accepted",
+        $or: [{ requesterId: userId }, { recipientId: userId }],
+      }).select("requesterId recipientId").lean();
+      const friendIds = relations.map((relation) =>
+        String(relation.requesterId) === String(userId) ? relation.recipientId : relation.requesterId,
+      );
+      const users = friendIds.length
+        ? await User.find({ _id: { $in: friendIds } }).select("name hasAvatar").lean()
+        : [];
+
+      res.json({ items: users.map(publicUser).sort((a, b) => a.name.localeCompare(b.name, "fr")) });
+    } catch (error) {
+      console.error("[friends] Erreur de lecture des amis", error);
+      next(error);
+    }
+  });
+
+  /** Liste les demandes entrantes et sortantes encore en attente. */
+  app.get("/api/friends/requests", auth, async (req, res, next) => {
+    try {
+      const userId = req.auth.sub;
+      const requests = await Friendship.find({
+        status: "pending",
+        $or: [{ requesterId: userId }, { recipientId: userId }],
+      }).select("requesterId recipientId createdAt").sort({ createdAt: -1 }).lean();
+      const relatedUserIds = requests.map((request) =>
+        String(request.requesterId) === String(userId) ? request.recipientId : request.requesterId,
+      );
+      const users = relatedUserIds.length
+        ? await User.find({ _id: { $in: relatedUserIds } }).select("name hasAvatar").lean()
+        : [];
+      const usersById = new Map(users.map((user) => [String(user._id), publicUser(user)]));
+      const toRequest = (request) => {
+        const incoming = String(request.recipientId) === String(userId);
+        const relatedUserId = incoming ? request.requesterId : request.recipientId;
+        return {
+          id: String(request._id),
+          createdAt: request.createdAt,
+          user: usersById.get(String(relatedUserId)) ?? null,
+        };
+      };
+
+      res.json({
+        incoming: requests.filter((request) => String(request.recipientId) === String(userId)).map(toRequest),
+        outgoing: requests.filter((request) => String(request.requesterId) === String(userId)).map(toRequest),
+      });
+    } catch (error) {
+      console.error("[friends] Erreur de lecture des demandes", error);
+      next(error);
+    }
+  });
+
+  /** Envoie une invitation ; une paire ne peut avoir qu'une seule demande active. */
+  app.post("/api/friends/requests", auth, async (req, res, next) => {
+    const recipientId = typeof req.body?.recipientId === "string" ? req.body.recipientId : "";
+    if (!mongoose.isValidObjectId(recipientId)) {
+      return res.status(400).json({ message: "Identifiant de destinataire invalide" });
+    }
+    if (String(recipientId).toLowerCase() === String(req.auth.sub).toLowerCase()) {
+      return res.status(400).json({ message: "Vous ne pouvez pas vous inviter vous-même" });
+    }
+
+    try {
+      const recipient = await User.findById(recipientId).select("_id");
+      if (!recipient) return res.status(404).json({ message: "Utilisateur introuvable" });
+
+      const pairKey = friendshipPairKey(req.auth.sub, recipient.id);
+      let relation = await Friendship.findOne({ pairKey }).select("+pairKey");
+      if (relation?.status === "accepted") {
+        return res.status(409).json({ message: "Vous êtes déjà amis" });
+      }
+      if (relation?.status === "pending") {
+        const message = String(relation.requesterId) === String(req.auth.sub)
+          ? "Une demande est déjà en attente"
+          : "Vous avez déjà reçu une demande de cet utilisateur";
+        return res.status(409).json({ message });
+      }
+
+      if (relation) {
+        relation.requesterId = req.auth.sub;
+        relation.recipientId = recipient.id;
+        relation.status = "pending";
+        await relation.save();
+      } else {
+        relation = await Friendship.create({
+          requesterId: req.auth.sub,
+          recipientId: recipient.id,
+          pairKey,
+          status: "pending",
+        });
+      }
+
+      console.log(`[friends] Demande envoyée : ${req.auth.sub} -> ${recipient.id}`);
+      return res.status(201).json({ id: relation.id, status: relation.status });
+    } catch (error) {
+      if (error.code === 11000) {
+        return res.status(409).json({ message: "Une demande existe déjà pour cette relation" });
+      }
+      console.error("[friends] Erreur d'envoi de la demande", error);
+      return next(error);
+    }
+  });
+
+  /** Accepte ou refuse une demande reçue. Seul son destinataire peut répondre. */
+  app.patch("/api/friends/requests/:id", auth, async (req, res, next) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Demande introuvable" });
+    }
+    const { status } = req.body || {};
+    if (status !== "accepted" && status !== "declined") {
+      return res.status(400).json({ message: "Réponse attendue : accepted ou declined" });
+    }
+
+    try {
+      const relation = await Friendship.findOneAndUpdate(
+        { _id: req.params.id, recipientId: req.auth.sub, status: "pending" },
+        { $set: { status } },
+        { new: true, runValidators: true },
+      );
+      if (!relation) return res.status(404).json({ message: "Demande introuvable" });
+
+      console.log(`[friends] Demande ${status} : ${relation.id}`);
+      return res.json({ id: relation.id, status: relation.status });
+    } catch (error) {
+      console.error("[friends] Erreur de réponse à la demande", error);
+      return next(error);
+    }
+  });
+
+  /** Supprime l'amitié et révoque immédiatement les partages dans les deux sens. */
+  app.delete("/api/friends/:userId", auth, async (req, res, next) => {
+    if (!mongoose.isValidObjectId(req.params.userId)) {
+      return res.status(404).json({ message: "Amitié introuvable" });
+    }
+
+    try {
+      const userId = req.auth.sub;
+      const friendId = req.params.userId;
+      const relation = await Friendship.findOneAndDelete({
+        pairKey: friendshipPairKey(userId, friendId),
+        status: "accepted",
+      });
+      if (!relation) return res.status(404).json({ message: "Amitié introuvable" });
+
+      await Share.deleteMany({
+        $or: [
+          { ownerId: userId, recipientId: friendId },
+          { ownerId: friendId, recipientId: userId },
+        ],
+      });
+      console.log(`[friends] Amitié supprimée et partages révoqués : ${userId} / ${friendId}`);
+      return res.status(204).end();
+    } catch (error) {
+      console.error("[friends] Erreur de suppression de l'amitié", error);
+      return next(error);
+    }
+  });
+
+  /** Fichiers partagés avec l'utilisateur courant (P4), paginés par date de partage. */
+  app.get("/api/shares/received", auth, async (req, res, next) => {
+    try {
+      const requestedPage = Number(req.query.page);
+      const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+      const limit = SHARED_TRACKS_LIMIT;
+      const [shares, total] = await Promise.all([
+        Share.find({ recipientId: req.auth.sub })
+          .sort({ createdAt: -1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .lean(),
+        Share.countDocuments({ recipientId: req.auth.sub }),
+      ]);
+      const trackIds = shares.map((share) => share.trackId);
+      const tracks = trackIds.length ? await Track.find({ _id: { $in: trackIds } }) : [];
+      const tracksById = new Map(tracks.map((track) => [String(track.id), track]));
+      const owners = tracks.length
+        ? await User.find({ _id: { $in: tracks.map((track) => track.ownerId) } })
+          .select("name hasAvatar").lean()
+        : [];
+      const ownersById = new Map(owners.map((owner) => [String(owner._id), publicUser(owner)]));
+      const items = (await Promise.all(shares.map(async (share) => {
+        const track = tracksById.get(String(share.trackId));
+        if (!track || !(await canReadTrack(track, req.auth.sub))) return null;
+        return {
+          ...track.toPublic(),
+          owner: ownersById.get(String(track.ownerId)) ?? null,
+          sharedAt: share.createdAt,
+        };
+      }))).filter(Boolean);
+
+      return res.json({
+        items,
+        page,
+        limit,
+        total,
+        pages: Math.max(1, Math.ceil(total / limit)),
+      });
+    } catch (error) {
+      console.error("[shares] Erreur de lecture des pistes reçues", error);
+      return next(error);
+    }
+  });
+
   /** Retourne une page des pistes appartenant exclusivement à l'utilisateur. */
   app.get("/api/tracks", auth, async (req, res, next) => {
     try {
@@ -631,6 +867,122 @@ export function createApp() {
     } catch (error) {
       console.error("[tracks] Erreur de pagination", error);
       next(error);
+    }
+  });
+
+  /** Liste les destinataires d'un partage ; seul le propriétaire de la piste peut consulter. */
+  app.get("/api/tracks/:id/shares", auth, async (req, res, next) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Piste introuvable" });
+    }
+
+    try {
+      const track = await Track.findOne({ _id: req.params.id, ownerId: req.auth.sub }).select("_id visibility");
+      if (!track) return res.status(404).json({ message: "Piste introuvable" });
+
+      const shares = await Share.find({ trackId: track.id, ownerId: req.auth.sub })
+        .sort({ createdAt: -1 })
+        .populate({ path: "recipientId", select: "name hasAvatar" })
+        .lean();
+      const items = shares.filter((share) => share.recipientId).map((share) => ({
+        user: publicUser(share.recipientId),
+        createdAt: share.createdAt,
+      }));
+      return res.json({ items, visibility: track.visibility });
+    } catch (error) {
+      console.error("[shares] Erreur de lecture des destinataires", error);
+      return next(error);
+    }
+  });
+
+  /** Partage une piste avec un ou plusieurs amis acceptés ; l'opération est idempotente. */
+  app.post("/api/tracks/:id/shares", auth, async (req, res, next) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Piste introuvable" });
+    }
+    const recipientIds = req.body?.recipientIds;
+    if (!Array.isArray(recipientIds) || recipientIds.length === 0 ||
+        recipientIds.some((id) => typeof id !== "string" || !mongoose.isValidObjectId(id))) {
+      return res.status(400).json({ message: "recipientIds doit être une liste non vide d'identifiants valides" });
+    }
+    const uniqueRecipientIds = [...new Set(recipientIds.map((id) => id.toLowerCase()))];
+    if (uniqueRecipientIds.some((id) => id === String(req.auth.sub).toLowerCase())) {
+      return res.status(400).json({ message: "Vous ne pouvez pas partager une piste avec vous-même" });
+    }
+
+    try {
+      const track = await Track.findOne({ _id: req.params.id, ownerId: req.auth.sub }).select("_id ownerId");
+      if (!track) return res.status(404).json({ message: "Piste introuvable" });
+
+      const recipients = await User.find({ _id: { $in: uniqueRecipientIds } }).select("_id").lean();
+      if (recipients.length !== uniqueRecipientIds.length) {
+        return res.status(404).json({ message: "Un ou plusieurs destinataires sont introuvables" });
+      }
+      const keys = uniqueRecipientIds.map((id) => friendshipPairKey(req.auth.sub, id));
+      const acceptedKeys = new Set((await Friendship.find({
+        pairKey: { $in: keys },
+        status: "accepted",
+      }).select("+pairKey").lean()).map((friendship) => friendship.pairKey));
+      if (keys.some((key) => !acceptedKeys.has(key))) {
+        return res.status(403).json({ message: "Une piste privée ne peut être partagée qu'avec un ami accepté" });
+      }
+
+      let createdCount = 0;
+      for (const recipientId of uniqueRecipientIds) {
+        try {
+          const result = await Share.updateOne(
+            { trackId: track.id, recipientId },
+            { $setOnInsert: { trackId: track.id, ownerId: req.auth.sub, recipientId } },
+            { upsert: true },
+          );
+          createdCount += result.upsertedCount;
+        } catch (error) {
+          if (error.code !== 11000) throw error;
+          // A concurrent identical request is equivalent to the existing share.
+        }
+      }
+
+      console.log(`[shares] Piste ${track.id} partagée avec ${uniqueRecipientIds.length} ami(s)`);
+      return res.status(200).json({ createdCount, recipientCount: uniqueRecipientIds.length });
+    } catch (error) {
+      console.error("[shares] Erreur de création des partages", error);
+      return next(error);
+    }
+  });
+
+  /** Arrête un partage individuel ; seul le propriétaire peut le révoquer. */
+  app.delete("/api/tracks/:id/shares/:userId", auth, async (req, res, next) => {
+    if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.params.userId)) {
+      return res.status(404).json({ message: "Piste ou destinataire introuvable" });
+    }
+
+    try {
+      const track = await Track.findOne({ _id: req.params.id, ownerId: req.auth.sub }).select("_id");
+      if (!track) return res.status(404).json({ message: "Piste introuvable" });
+      await Share.deleteOne({ trackId: track.id, ownerId: req.auth.sub, recipientId: req.params.userId });
+      console.log(`[shares] Partage retiré : piste ${track.id}, destinataire ${req.params.userId}`);
+      return res.status(204).end();
+    } catch (error) {
+      console.error("[shares] Erreur de révocation individuelle", error);
+      return next(error);
+    }
+  });
+
+  /** Arrête tous les partages d'une piste ; seul le propriétaire peut le faire. */
+  app.delete("/api/tracks/:id/shares", auth, async (req, res, next) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Piste introuvable" });
+    }
+
+    try {
+      const track = await Track.findOne({ _id: req.params.id, ownerId: req.auth.sub }).select("_id");
+      if (!track) return res.status(404).json({ message: "Piste introuvable" });
+      const result = await Share.deleteMany({ trackId: track.id, ownerId: req.auth.sub });
+      console.log(`[shares] ${result.deletedCount} partage(s) révoqué(s) pour ${track.id}`);
+      return res.status(204).end();
+    } catch (error) {
+      console.error("[shares] Erreur de révocation totale", error);
+      return next(error);
     }
   });
 
@@ -699,12 +1051,9 @@ export function createApp() {
     }
 
     try {
-      const track = await Track.findOne({
-        _id: req.params.id,
-        ownerId: req.auth.sub,
-      }).select("+coverStoredName");
+      const track = await Track.findById(req.params.id).select("+coverStoredName");
 
-      if (!track?.hasCover || !track.coverStoredName) {
+      if (!track || !(await canReadTrack(track, req.auth.sub)) || !track.hasCover || !track.coverStoredName) {
         console.warn(`[tracks] Pochette absente ou interdite : ${req.params.id}`);
         return res.status(404).json({ message: "Pochette introuvable" });
       }
@@ -745,9 +1094,8 @@ export function createApp() {
 
     try {
       const track = await Track.findById(req.params.id).select("+storedName");
-      const isOwner = track && String(track.ownerId) === String(req.auth.sub);
 
-      if (!track || (!isOwner && track.visibility !== "public")) {
+      if (!track || !(await canReadTrack(track, req.auth.sub))) {
         console.warn(`[tracks] Téléchargement introuvable ou interdit : ${req.params.id}`);
         return res.status(404).json({ message: "Fichier introuvable" });
       }
@@ -782,12 +1130,9 @@ export function createApp() {
   /** Envoie le contenu binaire d'une piste après vérification de sa propriété. */
   app.get("/api/tracks/:id/audio", auth, async (req, res, next) => {
     try {
-      const track = await Track.findOne({
-        _id: req.params.id,
-        ownerId: req.auth.sub,
-      }).select("+storedName");
+      const track = await Track.findById(req.params.id).select("+storedName");
 
-      if (!track) {
+      if (!track || !(await canReadTrack(track, req.auth.sub))) {
         console.warn(`[tracks] Audio introuvable ou interdit : ${req.params.id}`);
         return res.status(404).json({ message: "Piste inconnue" });
       }
@@ -821,6 +1166,8 @@ export function createApp() {
         console.warn(`[tracks] Suppression impossible : ${req.params.id}`);
         return res.status(404).json({ message: "Piste inconnue" });
       }
+
+      await Share.deleteMany({ trackId: track.id });
 
       const audioPath = path.join(UPLOADS, track.storedName);
       const storedPaths = [audioPath];
