@@ -1,64 +1,73 @@
 # Checklist d'implémentation V1
 
-Les identifiants entre crochets renvoient aux fonctionnalités de `SPECIFICATIONS/V1_SPECIFICATIONS.md`. L'ordre reste Backend → Frontend → tests et finitions. Les éléments « à voir » sont à cadrer avant implémentation.
+Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.md`. Chaque case décrit un résultat cohérent : `[x]` signifie que tout son périmètre est terminé. Les tâches « à voir » doivent être cadrées avant leur implémentation.
 
 ## Backend
 
-- [x] [U7] Étendre User avec avatar et biographie ; normaliser l'e-mail et garantir que les profils publics n'exposent pas l'e-mail.
 - [x] [U6] Ajouter/compléter validation et route de changement de mot de passe `PUT /users/me/password`.
+- [x] [U7] Étendre User avec avatar et biographie ; normaliser l'e-mail et garantir que les profils publics n'exposent pas l'e-mail.
 - [x] [U7] Ajouter upload d'avatar (PNG/JPEG/WebP, 2 Mo) via `PUT /users/me/avatar`.
+- [x] [U8] Ajouter profil public `GET /users/:id` avec les pistes publiques.
 - [x] [U9] Ajouter recherche paginée d'utilisateurs par nom `GET /users?q=&page=` sans fuite d'e-mail.
-- [x] [U8] Ajouter profil public `GET /users/:id` avec pistes publiques.
-- [ ] [U10] Ajouter suppression de compte `DELETE /users/me` et cascade sur pistes, partages et playlists.
-- [x] [F5] Étendre Track et l'upload multipart : description, tags, visibilité, pochette, durée ; valider les champs et conserver le nettoyage des fichiers orphelins.
-- [ ] [F6, F8] Ajouter détail accessible `GET /tracks/:id` et modification propriétaire `PATCH /tracks/:id` (sous réserve de cadrage « à voir »).
-- [x] [F7] Ajouter `GET /tracks/:id/download` pour le propriétaire et les pistes publiques, avec `Content-Disposition` au nom d'origine.
-- [x] [F7, P1, P3, P6] Étendre le téléchargement aux pistes partagées et garantir la révocation d'accès après arrêt du partage.
-- [x] [F3, P1, P3] Étendre la lecture audio aux accès propriétaire/public/partage, réponses HTTP Range 206 et erreurs 404 pour ressources invisibles.
+- [ ] [U10] Ajouter `DELETE /users/me` et supprimer les pistes, partages, playlists et fichiers associés.
+- [x] [F5] Étendre Track et l'upload multipart : description, tags, visibilité, pochette et durée ; valider les champs et nettoyer les fichiers orphelins.
+- [ ] [F6, F8] Cadrer les critères de modification et de détail (« à voir ») avant d'ajouter `PATCH /tracks/:id` et `GET /tracks/:id`.
+- [x] [F3, P1, P3] Autoriser la lecture audio au propriétaire, au public et aux destinataires ayant encore accès ; respecter Range et renvoyer `404` aux autres.
 - [x] [F5] Ajouter service de pochette `GET /tracks/:id/cover`.
-- [ ] [F10] Ajouter liste publique récente `GET /tracks/recent?limit=10`.
-- [ ] [S7] Ajouter index texte MongoDB pour rechercher les pistes personnelles, via `GET /tracks/mine/search?q=`.
-- [ ] [S2, S3, S4, S5, S6] Intégrer Elasticsearch : indexation des seules pistes publiques, recherche `GET /search`, suggestions `GET /search/suggest`, pertinence, filtres, tri et retrait à privatisation/suppression.
-- [ ] [S2, S7] Implémenter le repli de recherche vers MongoDB si Elasticsearch est indisponible, sans exposer de piste privée dans la recherche publique.
-- [x] [P1, P2, P3, P6] Ajouter modèles Share et Friendship, index unique de partage, idempotence et règles d'amitié acceptée.
-- [x] [P1, P2, P3] Ajouter routes de partage : lister, créer, retirer un destinataire et retirer tous les partages ; imposer les droits du propriétaire.
-- [x] [P4, P6] Ajouter la liste paginée des pistes reçues et les routes d'amis/invitations ; révoquer les partages lors d'une suppression d'ami.
-- [ ] [P5] Ajouter les notifications (badge et pop-up) à la réception d'un partage.
-- [ ] [PL1, PL2, PL3, PL4, PL5] Ajouter modèle Playlist et routes CRUD, ajout/retrait par position, ordre, visibilité et contrôles d'accès.
-- [ ] [U6–U10, F5–F8, F10, S2–S7, P1–P6, PL1–PL5] Mettre à jour `API_CONTRACT.md` avec routes, paramètres, corps, réponses et erreurs.
+- [x] [F7, P1, P3, P6] Ajouter le téléchargement original pour propriétaire, public et partage actif ; révoquer immédiatement l'accès après arrêt du partage.
+- [ ] [F10] Ajouter `GET /tracks/recent?limit=10` pour les pistes publiques récentes.
+- [x] [P1, P2, P3, P6] Ajouter modèles Share et Friendship, index unique, l'idempotence et les règles d'amitié acceptée.
+- [x] [P1, P2, P3] Ajouter routes de création, consultation et révocation des partages ; imposer les droits du propriétaire.
+- [x] [P4, P6] Ajouter pistes reçues et les routes d'amis/invitations ; supprimer les partages entre deux personnes au retrait de l'amitié.
+- [ ] [P5] Ajouter les notifications de partage reçu.
+- [ ] [S2–S6] Indexer uniquement les pistes publiques dans Elasticsearch ; implémenter recherche plein texte, suggestions, pertinence, filtres, tris et retrait de l'index à privatisation/suppression.
+- [ ] [S7] Ajouter l'index texte MongoDB et `GET /tracks/mine/search?q=` pour les pistes du propriétaire, privées ou publiques.
+- [ ] [S2–S7] Ajouter le repli MongoDB si Elasticsearch est indisponible, sans exposer les pistes privées dans la recherche publique.
+- [ ] [PL1–PL5] Ajouter Playlist et routes CRUD, ajout/retrait par position, ordre, visibilité et contrôles d'accès.
+- [ ] [API] Faire l'audit final de `API_CONTRACT.md` lorsque les routes V1 prévues sont implémentées.
 
 ## Frontend
 
-- [ ] [U7–U10, F5–F8, F10, S2–S7, P1–P6, PL1–PL5] Mettre à jour modèles et services Angular pour profils, pistes enrichies, recherche, partages, amis et playlists.
-- [ ] - [x] [P1, P2, P3] Ajouter la gestion des destinataires de partage sur les pistes privées : sélectionner des amis, voir les accès et révoquer un ou tous les partages.
-- [x] [P4] Ajouter la page « Partagés avec moi » avec accès à la lecture et au téléchargement des pistes partagées.
-- [x] [P6] Ajouter l'interface d'invitations d'amitié : recherche, demandes reçues/envoyées, acceptation/refus et retrait d'un ami.
-- [x] [U2, U5, U6] Compléter gestion de session : expiration 401 avec notification « Session expirée », retour login et navigation arrière protégée.
-- [ ] [U7, U10] Ajouter édition du profil (avatar et biographie) et suppression de compte avec confirmation.
-- [x] [U6] Ajouter le formulaire frontend de changement de mot de passe avec validation et retour utilisateur.
-- [x] [U8, U9, P1, P6] Ajouter profil public, recherche d'utilisateurs et partage depuis les pistes.
-- [x] [F5, F9] Enrichir le formulaire d'upload réactif : champs, validation, erreurs, pochette, visibilité, progression et glisser-déposer.
-- [x] [F5] Présenter la bibliothèque en lignes à métadonnées alignées, avec pochette de remplacement et commandes compactes de lecture/pause et suppression.
-- [x] [F5] Charger les pochettes disponibles dans la bibliothèque et garder le SVG de remplacement quand aucune image n'est disponible.
-- [x] [F7] Ajouter une commande de téléchargement dans chaque ligne de piste et enregistrer le fichier sous son nom d'origine.
-- [ ] [F6, F7, F8, F10, F4] Ajouter pages de détail, téléchargement, pistes publiques récentes et suppression avec confirmation modale.
-- [ ] [S1–S7] Ajouter recherche permanente, suggestions (2 caractères, délai 300 ms), résultats paginés, filtres, tris, surlignage et onglet « Mes fichiers ».
-- [ ] [S2, S7] Afficher le mode de recherche simplifié en cas de repli MongoDB.
-- [ ] [P5] Ajouter le badge et les notifications visuelles de nouveaux partages.
-- [ ] [L1–L6] Implémenter `PlayerService` à signals : lecteur persistant, file réordonnable, shuffle sans répétition, modes de répétition, raccourcis et sauvegarde locale.
-- [ ] [PL1–PL5] Ajouter gestion et lecture des playlists, ordre, visibilité et pistes indisponibles.
-- [ ] [V1–V3] Construire le graphe Web Audio partagé, visualisation waveform/spectre/oscilloscope, pause quand l'onglet est caché et respect de `prefers-reduced-motion`.
+- [x] [U2, U5, U6] Compléter gestion de session : expiration 401, notification « Session expirée », retour login et navigation arrière protégée.
+- [x] [U6] Ajouter le formulaire de changement de mot de passe avec validation et retour utilisateur.
+- [x] [U7] Ajouter l'édition du profil, l'avatar et la biographie.
+- [x] [U8, U9] Ajouter le profil public et la recherche d'utilisateurs.
+- [ ] [U10] Ajouter la suppression de compte avec confirmation et retour utilisateur.
+- [x] [F5, F9] Enrichir le formulaire d'upload : champs, validations, erreurs, pochette, visibilité, progression et glisser-déposer.
+- [x] [F5] Présenter la bibliothèque en lignes à métadonnées alignées, avec pochette de remplacement et commandes de lecture/pause et suppression.
+- [x] [F5] Charger les pochettes disponibles et garder le SVG de remplacement lorsqu'il n'y en a pas.
+- [x] [F7] Ajouter une commande de téléchargement dans chaque ligne et enregistrer le fichier sous son nom d'origine.
+- [ ] [F4] Remplacer la confirmation de suppression par une modale conforme à §2.3.
+- [ ] [F6, F8] Après cadrage, ajouter l'édition des métadonnées/visibilité et la page de détail.
+- [ ] [F10] Ajouter l'affichage des pistes publiques récentes, notamment lorsque la recherche globale est vide.
+- [x] [P4] Ajouter « Partagés avec moi » avec l'expéditeur, la date, la lecture et le téléchargement.
+- [x] [P6] Ajouter la gestion des invitations reçues/envoyées et des amis.
+- [ ] [P1–P3] Depuis chaque piste, ouvrir une modale conforme à §4.5 : sélectionner des amis, afficher les accès actuels, permettre leur révocation individuelle ou globale et confirmer les actions.
+- [ ] [P5] Ajouter un badge et une notification visuelle lorsqu'un partage est reçu.
+- [ ] [S1–S6] Ajouter la recherche permanente des pistes publiques, ses suggestions (5 max., 2 caractères, 300 ms), résultats paginés et surlignés, filtres, tris et requête dans l'URL. Une requête vide affiche les pistes publiques récentes.
+- [ ] [S7] Ajouter l'onglet « Mes fichiers » pour rechercher ses pistes publiques et privées sans les indexer dans Elasticsearch.
+- [ ] [S2–S7] Signaler discrètement le mode « recherche simplifiée » lorsque l'API utilise le repli MongoDB.
+- [ ] [L1–L6] Implémenter `PlayerService` à signals : lecteur persistant, file réordonnable, shuffle sans répétition, répétitions, raccourcis et sauvegarde locale.
+- [ ] [PL1–PL5] Ajouter gestion et lecture des playlists, leur ordre et visibilité, et pistes indisponibles.
+- [ ] [V1–V3] Construire le graphe Web Audio partagé, les visualisations waveform/spectre/oscilloscope, pause en arrière-plan et respect de `prefers-reduced-motion`.
 - [ ] [E1–E6] Ajouter égaliseur 10 bandes, préréglages, preamp, balance, bypass, courbe de réponse et sauvegarde locale.
-- [ ] [F6, F8, P7, V4, V5] Cadrer les éléments « à voir » (édition/détail, activité, vu-mètres/plein écran) avant décision d'implémentation. [PL] Cadrer également les statistiques d'écoute, indiquées « à voir » dans §5.2.
+- [ ] [F6, F8, P7, V4, V5] Cadrer les éléments « à voir » avant implémentation ; cadrer aussi les statistiques d'écoute PL de §5.2.
 
 ## Tests et finitions
 
-- [ ] [U6–U10, F5–F8, §8] Ajouter tests backend pour validations, mots de passe, droits, upload, streaming Range, téléchargement et nettoyage.
-- [ ] [U8, U10, F3, F7, P1–P6, §8] Tester accès propriétaire/public/partagé, révocation immédiate, confidentialité des profils et cascades de suppression.
-- [ ] [S2–S7, §8] Tester recherche Elasticsearch, suggestions, filtres, visibilité et repli MongoDB avec Elasticsearch simulé.
-- [ ] [PL1–PL5, §8] Tester CRUD des playlists, pistes répétées et pistes devenues indisponibles.
-- [ ] [U6–U10, F5–F10, S1–S7, P1–P6, PL1–PL5, §8] Ajouter tests Angular des services HTTP, formulaires, debounce, auth/expiration et composants métier.
-- [ ] [L1–L6, E1–E6, §8] Tester `PlayerService` (navigation, shuffle, répétitions, file) et égaliseur/préréglages.
+- [ ] [U6–U10, §8] Ajouter les tests backend de validation, authentification, confidentialité, changement de mot de passe et suppression de compte.
+- [ ] [F3, F5, F7, F10, §8] Ajouter les tests backend d'upload, nettoyage, lecture Range, droits audio/téléchargement et pistes récentes.
+- [ ] [P1–P6, §8] Ajouter les tests backend des invitations, partages, droits, révocations immédiates et suppressions d'amitié.
+- [ ] [S2–S7, §8] Ajouter les tests backend de recherche Elasticsearch, indexation publique, suggestions, recherche personnelle et repli MongoDB simulé.
+- [ ] [PL1–PL5, §8] Ajouter les tests backend des playlists, doublons et pistes devenues indisponibles.
+- [ ] [U6–U10, F4–F10, P1–P6, §8] Ajouter les tests Angular des services, validations, formulaires, confirmations et composants concernés.
+- [ ] [S1–S7, §8] Ajouter les tests Angular de suggestions avec debounce, résultats, URL, filtres, mode simplifié et séparation public/personnel.
+- [ ] [L1–L6, E1–E6, §8] Ajouter les tests du lecteur, de la file, des répétitions, de l'égaliseur et des préréglages.
 - [ ] [§8] Exécuter les suites backend et frontend, puis le build Angular ; corriger les échecs.
-- [ ] [§1.4, §2.5, §3.4, §4.6, §8] Vérifier les critères d'acceptation et mettre à jour `API_CONTRACT.md`.
+- [ ] [§1.4, §2.5, §3.4, §4.6, §8] Vérifier les critères d'acceptation V1.
 - [ ] [Livrables §8] Rédiger `REPORT.md` avec fonctionnalités livrées, choix techniques et résultats observés des tests.
+
+## Autres
+
+- [ ] [Maintenance] Découper `backend/src/app.js` en modules par domaine sans changer les routes, leur contrat ni leur comportement. Prévoir ce découpage avant d'ajouter les routes de recherche S2–S7.
+- [ ] Amélioration de l'UI (et UX ?)
