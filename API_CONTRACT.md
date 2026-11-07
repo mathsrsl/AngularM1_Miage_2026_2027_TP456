@@ -22,6 +22,8 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | PATCH | `/friends/requests/:id` | `{status:"accepted"|"declined"}` + JWT (destinataire uniquement) | `200 {id,status}` ; `400` réponse invalide ; `404` demande absente ou non reçue par l'utilisateur |
 | DELETE | `/friends/:userId` | JWT | `204` et révocation des partages entre les deux utilisateurs ; `404` relation absente |
 | GET | `/tracks?page=1&limit=5` | JWT | `Page<Track>` |
+| GET | `/search?q=&dateFrom=&dateTo=&sort=relevance&page=1&limit=5` | JWT ; recherche dans les pistes publiques ; dates `YYYY-MM-DD`, tri `relevance`, `date` ou `title`, limite max. 20 | `200 SearchPage<TrackHit>` ; `mode` vaut `atlas`, `simplified` ou `recent` ; `400` paramètres invalides ; `401` non authentifié |
+| GET | `/tracks/mine/search?q=&dateFrom=&dateTo=&sort=relevance&page=1&limit=5` | JWT ; recherche limitée aux pistes du propriétaire, publiques et privées ; `$text` complété par recherche insensible à la casse sur les préfixes de mots | `200 SearchPage<Track>` avec `mode: personal` ; `400` paramètres invalides ; `401` non authentifié |
 | POST | `/tracks` | multipart + JWT : `audio` (MP3/WAV/OGG/M4A, 25 Mo max.), `title` (1–120 caractères, nom original par défaut), `description` (facultative, 1 000 caractères max.), `tags` (facultatif, tableau JSON de 10 chaînes max. de 30 caractères), `visibility` (`private` par défaut ou `public`), `duration` (durée facultative en secondes), `cover` (PNG/JPEG/WebP facultative, 2 Mo max.) | `201 Track` incluant les métadonnées et `hasCover` ; `400` validation ou format refusé ; `401` non authentifié ; `413` fichier trop volumineux |
 | GET | `/tracks/:id/audio` | JWT | flux audio pour le propriétaire, une piste publique ou un destinataire ayant encore un partage et une amitié acceptée ; `404` sinon |
 | GET | `/tracks/:id/download` | JWT + identifiant de piste, sans corps | `200` fichier audio avec `Content-Disposition: attachment` et nom d'origine ; propriétaire, piste publique ou destinataire ayant encore un partage et une amitié acceptée ; `401` non authentifié ; `404` piste absente, non accessible ou fichier absent ; `500` erreur de lecture disque |
@@ -36,6 +38,15 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 `PublicUser` contient uniquement `id`, `name` et `hasAvatar` (l'avatar se lit via `GET /users/:id/avatar`) : l'e-mail et la biographie ne sont jamais exposés aux autres utilisateurs.
 
 `Page<Track>` contient `items`, `page`, `limit`, `total` et `pages`. Formats acceptés : MP3, WAV, OGG et M4A, 25 Mo maximum.
+
+Pour la recherche, `SearchPage<T>` contient ces champs et `mode` (`atlas`,
+`simplified`, `recent` ou `personal`). `TrackHit` contient `track`, `author`,
+`score` et `highlight`, une map des champs trouvés vers des segments `{value,
+type:"text"|"hit"}`. Le champ interne `searchAuthorName` n'est jamais exposé.
+Atlas Search utilise `autocomplete`/`edgeGram` et `text` avec une tolérance
+d'une édition pour les champs publics indexés ; l'analyseur rend les recherches
+insensibles à la casse et aux accents. Le repli MongoDB `$text` peut avoir une
+tolérance moindre.
 
 Les pistes contiennent `title`, `description`, `tags`, `visibility`, `duration`, `hasCover`, `originalName`, `mimeType`, `size`, `ownerId` et `createdAt`. Les noms de stockage audio et pochette restent privés. `tags` est transmis comme une chaîne JSON dans le champ multipart ; une durée absente est laissée non renseignée.
 

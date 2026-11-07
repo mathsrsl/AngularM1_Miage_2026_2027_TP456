@@ -11,6 +11,8 @@ import { User } from "./models/User.js";
 import { Track } from "./models/Track.js";
 import { Friendship } from "./models/Friendship.js";
 import { Share } from "./models/Share.js";
+import { createSearchRouter } from "./routes/search.routes.js";
+import { syncTrackSearchAuthor } from "./search/search-author.js";
 
 // Les fichiers audio restent sur le disque du serveur dans ce TP.
 // MongoDB ne conserve que leurs métadonnées : titre, nom, taille, etc.
@@ -435,6 +437,10 @@ export function createApp() {
       if (!user) {
         console.warn(`[user] Mise à jour impossible : ${req.auth.sub}`);
         return res.status(404).json({ message: "Utilisateur inconnu" });
+      }
+
+      if (changes.name !== undefined) {
+        await syncTrackSearchAuthor(user.id, user.name);
       }
 
       console.log(`[user] Profil mis à jour : ${user.id}`);
@@ -1020,8 +1026,15 @@ export function createApp() {
           return res.status(400).json({ message: error.message });
         }
 
+        const owner = await User.findById(req.auth.sub).select("name").lean();
+        if (!owner) {
+          await cleanupTrackFiles(req.files);
+          return res.status(404).json({ message: "Utilisateur inconnu" });
+        }
+
         const track = await Track.create({
           ownerId: req.auth.sub,
+          searchAuthorName: owner.name,
           ...metadata,
           originalName: audioFile.originalname,
           storedName: audioFile.filename,
@@ -1194,6 +1207,9 @@ export function createApp() {
       next(error);
     }
   });
+
+  // Le routeur dédié garde les règles de recherche hors du point d'entrée global.
+  app.use("/api", createSearchRouter({ auth }));
 
   /** Gestionnaire central des erreurs connues de l'application. */
   app.use((error, _req, res, next) => {

@@ -6,7 +6,7 @@
 - Backend Express 5 : authentification JWT (2 h), routes utilisateurs, pistes, amitiés et partages, Multer pour l'upload (25 Mo, formats audio autorisés), streaming et suppression.
 - MongoDB via Mongoose conserve utilisateurs, métadonnées, amitiés et partages ; les octets audio sont stockés dans `backend/data/uploads/`.
 - Les pistes peuvent être privées ou publiques. Une piste privée partagée est accessible au destinataire tant que l'amitié est acceptée et que le partage existe ; lecture, pochette et téléchargement appliquent la même règle d'accès.
-- L'interface protégée comprend la recherche/invitation d'amis, la gestion des accès aux pistes et la page « Partagés avec moi ». Les notifications P5, playlists et recherche avancée restent à faire.
+- L'interface protégée comprend la recherche/invitation d'amis, la gestion des accès aux pistes et la page « Partagés avec moi ». La recherche S1–S7 utilise Atlas Search sur une vue de pistes publiques, avec repli `$text` MongoDB et endpoint personnel limité au propriétaire. Sa configuration Atlas est documentée dans `ATLAS_SETUP.md`. Les notifications P5 et playlists restent à faire.
 
 ## Architecture et commandes
 
@@ -21,6 +21,7 @@
 ## Documents de référence
 
 - `API_CONTRACT.md` : contrat HTTP existant, à tenir à jour avec chaque route ajoutée ou modifiée.
+- `ATLAS_SETUP.md` : création de la vue publique et de l’index Atlas Search, rétro-remplissage du champ auteur.
 - `SPECIFICATIONS/V1_SPECIFICATIONS.md` : périmètre fonctionnel cible et critères d'acceptation.
 - `TASKS.md` : checklist chronologique de réalisation ; cocher `[x]` après livraison.
 - `DECISIONS.md` : journal concis des choix et solutions retenus à la fin de chaque fonctionnalité.

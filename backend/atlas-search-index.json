@@ -1,0 +1,70 @@
+{
+  "analyzers": [
+    {
+      "name": "frenchAutocomplete",
+      "charFilters": [],
+      "tokenizer": { "type": "standard" },
+      "tokenFilters": [
+        { "type": "lowercase" },
+        { "type": "asciiFolding", "originalTokens": "include" }
+      ]
+    },
+    {
+      "name": "frenchFolded",
+      "charFilters": [],
+      "tokenizer": { "type": "standard" },
+      "tokenFilters": [
+        { "type": "lowercase" },
+        { "type": "asciiFolding", "originalTokens": "include" },
+        { "type": "snowballStemming", "stemmerName": "french" }
+      ]
+    }
+  ],
+  "mappings": {
+    "dynamic": false,
+    "fields": {
+      "visibility": { "type": "token", "normalizer": "lowercase" },
+      "createdAt": { "type": "date" },
+      "title": [
+        { "type": "string", "analyzer": "frenchFolded" },
+        {
+          "type": "autocomplete",
+          "analyzer": "frenchAutocomplete",
+          "tokenization": "edgeGram",
+          "minGrams": 2,
+          "maxGrams": 15
+        }
+      ],
+      "description": [
+        { "type": "string", "analyzer": "frenchFolded" },
+        {
+          "type": "autocomplete",
+          "analyzer": "frenchAutocomplete",
+          "tokenization": "edgeGram",
+          "minGrams": 2,
+          "maxGrams": 15
+        }
+      ],
+      "tags": [
+        { "type": "string", "analyzer": "frenchFolded" },
+        {
+          "type": "autocomplete",
+          "analyzer": "frenchAutocomplete",
+          "tokenization": "edgeGram",
+          "minGrams": 2,
+          "maxGrams": 15
+        }
+      ],
+      "searchAuthorName": [
+        { "type": "string", "analyzer": "frenchFolded" },
+        {
+          "type": "autocomplete",
+          "analyzer": "frenchAutocomplete",
+          "tokenization": "edgeGram",
+          "minGrams": 2,
+          "maxGrams": 15
+        }
+      ]
+    }
+  }
+}

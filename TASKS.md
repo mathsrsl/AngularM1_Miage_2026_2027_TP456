@@ -20,9 +20,9 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [x] [P1, P2, P3] Ajouter routes de création, consultation et révocation des partages ; imposer les droits du propriétaire.
 - [x] [P4, P6] Ajouter pistes reçues et les routes d'amis/invitations ; supprimer les partages entre deux personnes au retrait de l'amitié.
 - [ ] [P5] Ajouter les notifications de partage reçu.
-- [ ] [S2–S6] Indexer uniquement les pistes publiques dans Elasticsearch ; implémenter recherche plein texte, suggestions, pertinence, filtres, tris et retrait de l'index à privatisation/suppression.
-- [ ] [S7] Ajouter l'index texte MongoDB et `GET /tracks/mine/search?q=` pour les pistes du propriétaire, privées ou publiques.
-- [ ] [S2–S7] Ajouter le repli MongoDB si Elasticsearch est indisponible, sans exposer les pistes privées dans la recherche publique.
+- [ ] [S2–S6] Indexer uniquement les pistes publiques via une vue MongoDB et Atlas Search ; implémenter recherche plein texte, suggestions en réutilisant `/search`, pertinence, filtres, tris et synchronisation des métadonnées de recherche.
+- [x] [S7] Ajouter l'index `$text` MongoDB et `GET /tracks/mine/search?q=` pour les pistes du propriétaire, privées ou publiques, avec complétion insensible à la casse des préfixes de mots.
+- [x] [S2–S7] Ajouter le repli MongoDB `$text` si Atlas Search est indisponible, en limitant strictement la recherche publique aux pistes publiques et la recherche personnelle au propriétaire.
 - [ ] [PL1–PL5] Ajouter Playlist et routes CRUD, ajout/retrait par position, ordre, visibilité et contrôles d'accès.
 - [ ] [API] Faire l'audit final de `API_CONTRACT.md` lorsque les routes V1 prévues sont implémentées.
 
@@ -44,9 +44,9 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [x] [P6] Ajouter la gestion des invitations reçues/envoyées et des amis.
 - [ ] [P1–P3] Depuis chaque piste, ouvrir une modale conforme à §4.5 : sélectionner des amis, afficher les accès actuels, permettre leur révocation individuelle ou globale et confirmer les actions.
 - [ ] [P5] Ajouter un badge et une notification visuelle lorsqu'un partage est reçu.
-- [ ] [S1–S6] Ajouter la recherche permanente des pistes publiques, ses suggestions (5 max., 2 caractères, 300 ms), résultats paginés et surlignés, filtres, tris et requête dans l'URL. Une requête vide affiche les pistes publiques récentes.
-- [ ] [S7] Ajouter l'onglet « Mes fichiers » pour rechercher ses pistes publiques et privées sans les indexer dans Elasticsearch.
-- [ ] [S2–S7] Signaler discrètement le mode « recherche simplifiée » lorsque l'API utilise le repli MongoDB.
+- [x] [S1–S6] Ajouter la recherche permanente catégorisée (Tracks, Mes fichiers, Utilisateurs), sections empilées avec 5 suggestions max. par catégorie, indication du nombre restant et recherche complète par Entrée, dès 2 caractères après 300 ms ; résultats paginés et surlignés, filtres, tris et requête dans l'URL. Une requête publique vide affiche les pistes récentes.
+- [x] [S7] Ajouter l'onglet « Mes fichiers » pour rechercher ses pistes publiques et privées par `$text` MongoDB, sans les inclure dans l'index Atlas Search public.
+- [x] [S2–S7] Signaler discrètement le mode « recherche simplifiée » lorsque l'API utilise le repli MongoDB.
 - [ ] [L1–L6] Implémenter `PlayerService` à signals : lecteur persistant, file réordonnable, shuffle sans répétition, répétitions, raccourcis et sauvegarde locale.
 - [ ] [PL1–PL5] Ajouter gestion et lecture des playlists, leur ordre et visibilité, et pistes indisponibles.
 - [ ] [V1–V3] Construire le graphe Web Audio partagé, les visualisations waveform/spectre/oscilloscope, pause en arrière-plan et respect de `prefers-reduced-motion`.
@@ -58,7 +58,7 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [ ] [U6–U10, §8] Ajouter les tests backend de validation, authentification, confidentialité, changement de mot de passe et suppression de compte.
 - [ ] [F3, F5, F7, F10, §8] Ajouter les tests backend d'upload, nettoyage, lecture Range, droits audio/téléchargement et pistes récentes.
 - [ ] [P1–P6, §8] Ajouter les tests backend des invitations, partages, droits, révocations immédiates et suppressions d'amitié.
-- [ ] [S2–S7, §8] Ajouter les tests backend de recherche Elasticsearch, indexation publique, suggestions, recherche personnelle et repli MongoDB simulé.
+- [ ] [S2–S7, §8] Ajouter les tests backend d'Atlas Search, indexation via vue publique, suggestions, recherche personnelle et repli MongoDB simulé.
 - [ ] [PL1–PL5, §8] Ajouter les tests backend des playlists, doublons et pistes devenues indisponibles.
 - [ ] [U6–U10, F4–F10, P1–P6, §8] Ajouter les tests Angular des services, validations, formulaires, confirmations et composants concernés.
 - [ ] [S1–S7, §8] Ajouter les tests Angular de suggestions avec debounce, résultats, URL, filtres, mode simplifié et séparation public/personnel.
@@ -71,3 +71,5 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 
 - [ ] [Maintenance] Découper `backend/src/app.js` en modules par domaine sans changer les routes, leur contrat ni leur comportement. Prévoir ce découpage avant d'ajouter les routes de recherche S2–S7.
 - [ ] Amélioration de l'UI (et UX ?)
+- [ ] Enlever toute référence au nom du projet initial (Guitard Practice Cloud) + remplacer par le nom du projet final (le trouver)
+- [ ] Peupler la base avec des centaines (milliers ?) de pistes (automatisé) pour tester la recherche et les performances (demande du TP4)

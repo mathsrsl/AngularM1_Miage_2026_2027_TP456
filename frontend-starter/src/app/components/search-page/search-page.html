@@ -1,0 +1,106 @@
+<section class="search-page">
+  <div class="page-heading">
+    <p class="eyebrow">EXPLORER</p>
+    <h1>Recherche</h1>
+    <p>Retrouvez des pistes et des utilisateurs.</p>
+  </div>
+
+  <div class="scope-tabs" role="tablist" aria-label="Périmètre de recherche">
+    <button type="button" role="tab" [attr.aria-selected]="scope() === 'public'" (click)="selectScope('public')">Pistes publiques</button>
+    <button type="button" role="tab" [attr.aria-selected]="scope() === 'mine'" (click)="selectScope('mine')">Mes fichiers</button>
+    <button type="button" role="tab" [attr.aria-selected]="scope() === 'users'" (click)="selectScope('users')">Utilisateurs</button>
+  </div>
+
+  <form class="filters card" [formGroup]="filters" (ngSubmit)="submit()">
+    <label class="query-field" for="search-query">
+      <span>Recherche</span>
+      <input id="search-query" formControlName="q" maxlength="120" placeholder="Titre, tag, description ou auteur" />
+    </label>
+    @if (scope() !== 'users') {
+      <label for="date-from"><span>Ajouté après</span><input id="date-from" type="date" formControlName="dateFrom" /></label>
+      <label for="date-to"><span>Ajouté avant</span><input id="date-to" type="date" formControlName="dateTo" /></label>
+      <label for="sort"><span>Trier par</span>
+        <select id="sort" formControlName="sort">
+          <option value="relevance">Pertinence</option>
+          <option value="date">Date (récent)</option>
+          <option value="title">Titre</option>
+        </select>
+      </label>
+    }
+    <button type="submit" [disabled]="loading()">Rechercher</button>
+  </form>
+
+  @if (mode() === 'simplified' && scope() === 'public') {
+    <p class="mode-note" role="status">Recherche simplifiée : l’index avancé est momentanément indisponible.</p>
+  }
+  @if (scope() === 'users') {
+    <h2 class="results-heading">{{ total() }} utilisateur{{ total() === 1 ? '' : 's' }}</h2>
+  } @else if (scope() === 'public' && !filters.controls.q.value.trim()) {
+    <h2 class="results-heading">Pistes publiques récemment ajoutées</h2>
+  } @else {
+    <h2 class="results-heading">{{ total() }} résultat{{ total() === 1 ? '' : 's' }}</h2>
+  }
+
+  @if (loading()) { <p class="status" role="status">Recherche en cours…</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (audioError()) { <p class="error" role="alert">{{ audioError() }}</p> }
+
+  @if (!loading() && !error() && (scope() === 'users' ? userHits().length === 0 : hits().length === 0)) {
+    <p class="empty card">{{ scope() === 'users' ? 'Aucun utilisateur ne correspond à cette recherche.' : 'Aucune piste ne correspond à cette recherche.' }}</p>
+  }
+
+  @if (scope() === 'users') {
+    <ul class="user-results">
+      @for (user of userHits(); track user.id) {
+        <li class="result card"><a [routerLink]="['/users', user.id]">{{ user.name }}</a></li>
+      }
+    </ul>
+  } @else {
+  <div class="results">
+    @for (hit of hits(); track hit.track.id) {
+      <article class="result card">
+        <div class="result-main">
+          <div class="result-title">
+            <h3>
+              @for (segment of titleSegments(hit); track $index) {
+                @if (segment.type === 'hit') { <mark>{{ segment.value }}</mark> } @else { {{ segment.value }} }
+              }
+            </h3>
+            @if (scope() === 'mine' && hit.track.visibility === 'private') { <span class="private-badge">Privée</span> }
+          </div>
+          @if (hit.author) { <p class="author">{{ hit.author }}</p> }
+          @if (hit.track.description) {
+            <p class="description">
+              @for (segment of descriptionSegments(hit); track $index) {
+                @if (segment.type === 'hit') { <mark>{{ segment.value }}</mark> } @else { {{ segment.value }} }
+              }
+            </p>
+          }
+          <div class="metadata">
+            @for (tag of hit.track.tags; track tag) { <span class="tag">{{ tag }}</span> }
+            <span>{{ hit.track.createdAt | date:'mediumDate' }}</span>
+            <span>{{ hit.track.duration ? (hit.track.duration | number:'1.0-0') + ' s' : 'Durée inconnue' }}</span>
+          </div>
+        </div>
+        <div class="result-actions">
+          <button type="button" (click)="play(hit.track)" [disabled]="audioLoadingId() === hit.track.id || playingId() === hit.track.id">
+            {{ audioLoadingId() === hit.track.id ? 'Chargement…' : playingId() === hit.track.id ? 'En lecture' : 'Lire' }}
+          </button>
+          @if (playingId() === hit.track.id) {
+            <audio controls autoplay [src]="audioUrl()" (ended)="stopAudio()" aria-label="Lecture de la piste sélectionnée"></audio>
+            <button type="button" class="secondary" (click)="stopAudio()">Fermer</button>
+          }
+        </div>
+      </article>
+    }
+  </div>
+  }
+
+  @if (pages() > 1) {
+    <nav class="pager" aria-label="Pagination des résultats">
+      <button type="button" (click)="goToPage(page() - 1)" [disabled]="page() <= 1 || loading()">Précédent</button>
+      <span>Page {{ page() }} sur {{ pages() }}</span>
+      <button type="button" (click)="goToPage(page() + 1)" [disabled]="page() >= pages() || loading()">Suivant</button>
+    </nav>
+  }
+</section>

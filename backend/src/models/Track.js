@@ -21,6 +21,9 @@ const schema = new mongoose.Schema(
       maxlength: 120,
     },
     description: { type: String, trim: true, maxlength: 1000, default: "" },
+    // Dénormalisé pour rechercher par auteur sans jointure pendant Atlas Search.
+    // Le champ reste interne et n'est jamais renvoyé par toPublic().
+    searchAuthorName: { type: String, trim: true, default: "" },
     tags: {
       type: [{ type: String, trim: true, minlength: 1, maxlength: 30 }],
       default: [],
@@ -47,6 +50,10 @@ const schema = new mongoose.Schema(
 
 // Cet index accélère la liste des pistes d'un utilisateur triées par date.
 schema.index({ ownerId: 1, createdAt: -1 });
+schema.index(
+  { title: "text", description: "text", tags: "text", searchAuthorName: "text" },
+  { name: "track_personal_search_text", default_language: "french" },
+);
 
 /**
  * Convertit un document Mongoose en objet sûr pour le frontend.
