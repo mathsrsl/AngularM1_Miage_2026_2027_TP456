@@ -11,6 +11,8 @@ import { ShareService } from '../../shared/services/share.service';
 import { PublicUser } from '../../shared/models/public-user.model';
 import { TrackShare } from '../../shared/models/share.model';
 import { trackTagsValidator } from '../../shared/validators/track-upload.validators';
+import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog';
+import { RecentTracksComponent } from '../recent-tracks/recent-tracks';
 
 const AUDIO_TYPES = new Set([
   'audio/mpeg',
@@ -25,7 +27,7 @@ const AUDIO_MAX_SIZE = 25 * 1024 * 1024;
 const COVER_MAX_SIZE = 2 * 1024 * 1024;
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ConfirmDialogComponent, RecentTracksComponent],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
 })
@@ -626,9 +628,18 @@ export class TracksPageComponent implements OnDestroy {
     });
   }
 
-  remove(track: Track): void {
-    if (!confirm(`Supprimer "${track.title}" ?`)) return;
+  // Piste en attente de confirmation dans la modale (F4).
+  readonly pendingDelete = signal<Track | null>(null);
 
+  askDelete(track: Track): void { this.pendingDelete.set(track); }
+
+  confirmDelete(): void {
+    const track = this.pendingDelete();
+    this.pendingDelete.set(null);
+    if (track) this.remove(track);
+  }
+
+  remove(track: Track): void {
     // avoid double click
     if (this.deletingId()) return;
     this.deletingId.set(track.id);

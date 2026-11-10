@@ -89,4 +89,16 @@ describe('TrackService', () => {
       createdAt: '2026-11-24',
     });
   });
+
+  it('recent() lit GET /api/tracks/recent avec limit=10 par défaut', () => {
+    let count = 0;
+    service.recent().subscribe((response) => (count = response.items.length));
+
+    const req = httpTesting.expectOne((r) => r.url === '/api/tracks/recent');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('limit')).toBe('10');
+
+    req.flush({ items: [{ track: { id: 't1' }, owner: { id: 'u1', name: 'Alice', hasAvatar: false } }] });
+    expect(count).toBe(1);
+  });
 });

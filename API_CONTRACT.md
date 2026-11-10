@@ -22,6 +22,7 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | PATCH | `/friends/requests/:id` | `{status:"accepted"|"declined"}` + JWT (destinataire uniquement) | `200 {id,status}` ; `400` réponse invalide ; `404` demande absente ou non reçue par l'utilisateur |
 | DELETE | `/friends/:userId` | JWT | `204` et révocation des partages entre les deux utilisateurs ; `404` relation absente |
 | GET | `/tracks?page=1&limit=5` | JWT | `Page<Track>` |
+| GET | `/tracks/recent?limit=10` | JWT ; `limit` facultatif, entier de 1 à 20 (10 par défaut ou si la valeur est invalide) | `200 {items: RecentTrack[]}` : pistes `public` de tous les utilisateurs, plus récentes d'abord ; les pistes dont l'auteur n'existe plus sont omises ; `401` non authentifié |
 | GET | `/search?q=&dateFrom=&dateTo=&sort=relevance&page=1&limit=5` | JWT ; recherche dans les pistes publiques ; dates `YYYY-MM-DD`, tri `relevance`, `date` ou `title`, limite max. 20 | `200 SearchPage<TrackHit>` ; `mode` vaut `atlas`, `simplified` ou `recent` ; `400` paramètres invalides ; `401` non authentifié |
 | GET | `/tracks/mine/search?q=&dateFrom=&dateTo=&sort=relevance&page=1&limit=5` | JWT ; recherche limitée aux pistes du propriétaire, publiques et privées ; `$text` complété par recherche insensible à la casse sur les préfixes de mots | `200 SearchPage<Track>` avec `mode: personal` ; `400` paramètres invalides ; `401` non authentifié |
 | POST | `/tracks` | multipart + JWT : `audio` (MP3/WAV/OGG/M4A, 25 Mo max.), `title` (1–120 caractères, nom original par défaut), `description` (facultative, 1 000 caractères max.), `tags` (facultatif, tableau JSON de 10 chaînes max. de 30 caractères), `visibility` (`private` par défaut ou `public`), `duration` (durée facultative en secondes), `cover` (PNG/JPEG/WebP facultative, 2 Mo max.) | `201 Track` incluant les métadonnées et `hasCover` ; `400` validation ou format refusé ; `401` non authentifié ; `413` fichier trop volumineux |
@@ -33,9 +34,11 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | DELETE | `/tracks/:id/shares/:userId` | JWT (propriétaire uniquement) | `204` ; `404` piste absente ou non détenue |
 | DELETE | `/tracks/:id/shares` | JWT (propriétaire uniquement) | `204`, arrête tous les partages ; `404` piste absente ou non détenue |
 | GET | `/shares/received?page=1` | JWT ; 10 résultats par page | `200 Page<SharedTrack>` avec propriétaire et date de partage ; pistes supprimées ou accès révoqués non exposés |
-| DELETE | `/tracks/:id` | JWT | `204` (bonus) |
+| DELETE | `/tracks/:id` | JWT + identifiant de piste, sans corps (propriétaire uniquement) | `204` piste, partages et fichiers supprimés ; `401` non authentifié ; `403` piste visible (publique, ou partagée avec une amitié acceptée) mais d'un autre propriétaire ; `404` identifiant invalide, piste absente ou invisible ; `500` métadonnée supprimée mais fichier non supprimé |
 
 `PublicUser` contient uniquement `id`, `name` et `hasAvatar` (l'avatar se lit via `GET /users/:id/avatar`) : l'e-mail et la biographie ne sont jamais exposés aux autres utilisateurs.
+
+`RecentTrack` contient `track` (une `Track`, dont `ownerId` reste un identifiant texte) et `owner` (un `PublicUser` : `id`, `name`, `hasAvatar` uniquement).
 
 `Page<Track>` contient `items`, `page`, `limit`, `total` et `pages`. Formats acceptés : MP3, WAV, OGG et M4A, 25 Mo maximum.
 

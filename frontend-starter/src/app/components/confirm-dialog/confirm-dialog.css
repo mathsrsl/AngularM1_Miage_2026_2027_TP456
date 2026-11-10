@@ -1,0 +1,38 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #17312a80;
+}
+
+.dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 1001;
+  width: min(420px, calc(100vw - 2rem));
+  padding: 1.3rem;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 8px 25px #17312a40;
+  transform: translate(-50%, -50%);
+}
+
+.dialog h2 {
+  margin-top: 0;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.secondary {
+  color: #17312a;
+  background: #e1ebe7;
+}
+
+.danger {
+  background: #a33;
+}

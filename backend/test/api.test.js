@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
-import { createApp, escapeRegex, parseTrackUploadMetadata } from "../src/app.js";
+import { createApp, escapeRegex, parseTrackUploadMetadata, readRecentLimit, recentTrackItem, trackDeleteDecision } from "../src/app.js";
 import { User } from "../src/models/User.js";
 import { Track } from "../src/models/Track.js";
 
@@ -205,4 +205,68 @@ test("un identifiant de profil invalide renvoie 404", async () => {
 
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), { message: "Utilisateur inconnu" });
+});
+
+test("pistes récentes : la limite vaut 10 par défaut et reste entre 1 et 20", () => {
+  assert.equal(readRecentLimit(undefined), 10);
+  assert.equal(readRecentLimit("abc"), 10);
+  assert.equal(readRecentLimit("0"), 10);
+  assert.equal(readRecentLimit("-3"), 10);
+  assert.equal(readRecentLimit("2.5"), 10);
+  assert.equal(readRecentLimit("5"), 5);
+  assert.equal(readRecentLimit("50"), 20);
+});
+
+test("pistes récentes : ownerId reste une chaîne et l'auteur n'a ni e-mail ni searchAuthorName", () => {
+  const owner = new User({ name: "Alice", email: "alice@example.com", password: "12345678" });
+  const track = new Track({
+    ownerId: owner._id,
+    title: "Blues",
+    visibility: "public",
+    searchAuthorName: "Alice",
+    originalName: "blues.mp3",
+    storedName: "x.mp3",
+    mimeType: "audio/mpeg",
+    size: 42,
+  });
+
+  const item = recentTrackItem(track, owner);
+
+  assert.equal(typeof item.track.ownerId, "string");
+  assert.equal(item.track.ownerId, owner.id);
+  assert.equal(item.track.searchAuthorName, undefined);
+  assert.deepEqual(item.owner, { id: owner.id, name: "Alice", hasAvatar: false });
+});
+
+test("les pistes récentes exigent un token", async () => {
+  const response = await fetch(`${base}/api/tracks/recent`);
+  assert.equal(response.status, 401);
+});
+
+test("la suppression d'une piste exige un token", async () => {
+  const response = await fetch(`${base}/api/tracks/${new mongoose.Types.ObjectId()}`, {
+    method: "DELETE",
+  });
+  assert.equal(response.status, 401);
+});
+
+test("décision de suppression : propriétaire, 403 si visible, 404 si invisible ou absente", () => {
+  const ownerId = new mongoose.Types.ObjectId();
+  const otherId = new mongoose.Types.ObjectId();
+  const track = { ownerId };
+
+  assert.equal(trackDeleteDecision(track, String(ownerId), true), "owner");
+  assert.equal(trackDeleteDecision(track, String(otherId), true), "forbidden");
+  assert.equal(trackDeleteDecision(track, String(otherId), false), "not-found");
+  assert.equal(trackDeleteDecision(null, String(otherId), false), "not-found");
+});
+
+test("la suppression avec un identifiant invalide renvoie 404", async () => {
+  const response = await fetch(`${base}/api/tracks/pas-un-id`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${testToken()}` },
+  });
+
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { message: "Piste inconnue" });
 });

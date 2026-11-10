@@ -15,7 +15,7 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [x] [F3, P1, P3] Autoriser la lecture audio au propriétaire, au public et aux destinataires ayant encore accès ; respecter Range et renvoyer `404` aux autres.
 - [x] [F5] Ajouter service de pochette `GET /tracks/:id/cover`.
 - [x] [F7, P1, P3, P6] Ajouter le téléchargement original pour propriétaire, public et partage actif ; révoquer immédiatement l'accès après arrêt du partage.
-- [ ] [F10] Ajouter `GET /tracks/recent?limit=10` pour les pistes publiques récentes.
+- [x] [F10] Ajouter `GET /tracks/recent?limit=10` pour les pistes publiques récentes.
 - [x] [P1, P2, P3, P6] Ajouter modèles Share et Friendship, index unique, l'idempotence et les règles d'amitié acceptée.
 - [x] [P1, P2, P3] Ajouter routes de création, consultation et révocation des partages ; imposer les droits du propriétaire.
 - [x] [P4, P6] Ajouter pistes reçues et les routes d'amis/invitations ; supprimer les partages entre deux personnes au retrait de l'amitié.
@@ -37,9 +37,9 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [x] [F5] Présenter la bibliothèque en lignes à métadonnées alignées, avec pochette de remplacement et commandes de lecture/pause et suppression.
 - [x] [F5] Charger les pochettes disponibles et garder le SVG de remplacement lorsqu'il n'y en a pas.
 - [x] [F7] Ajouter une commande de téléchargement dans chaque ligne et enregistrer le fichier sous son nom d'origine.
-- [ ] [F4] Remplacer la confirmation de suppression par une modale conforme à §2.3.
+- [x] [F4] Remplacer la confirmation de suppression par une modale conforme à §2.3.
 - [ ] [F6, F8] Après cadrage, ajouter l'édition des métadonnées/visibilité et la page de détail.
-- [ ] [F10] Ajouter l'affichage des pistes publiques récentes, notamment lorsque la recherche globale est vide.
+- [x] [F10] Ajouter l'affichage des pistes publiques récentes, notamment lorsque la recherche globale est vide.
 - [x] [P4] Ajouter « Partagés avec moi » avec l'expéditeur, la date, la lecture et le téléchargement.
 - [x] [P6] Ajouter la gestion des invitations reçues/envoyées et des amis.
 - [ ] [P1–P3] Depuis chaque piste, ouvrir une modale conforme à §4.5 : sélectionner des amis, afficher les accès actuels, permettre leur révocation individuelle ou globale et confirmer les actions.

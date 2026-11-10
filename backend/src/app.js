@@ -107,6 +107,31 @@ async function canReadTrack(track, userId) {
 }
 
 /**
+ * Décision de suppression (§2.3) : seul le propriétaire supprime.
+ * Une piste visible mais d'un autre propriétaire → 403 ; invisible ou absente → 404.
+ */
+export function trackDeleteDecision(track, userId, canRead) {
+  if (!track || !canRead) return "not-found";
+  if (String(track.ownerId) !== String(userId)) return "forbidden";
+  return "owner";
+}
+
+/** Nombre de pistes publiques récentes (F10) : 10 par défaut, entre 1 et 20. */
+export function readRecentLimit(value) {
+  const limit = Number(value);
+  if (!Number.isInteger(limit) || limit < 1) return 10;
+  return Math.min(20, limit);
+}
+
+/**
+ * Élément de la liste F10 : la piste (ownerId reste un identifiant texte) et
+ * son auteur réduit à id, nom et avatar, sans e-mail.
+ */
+export function recentTrackItem(track, owner) {
+  return { track: track.toPublic(), owner: publicUser(owner) };
+}
+
+/**
  * Échappe les caractères spéciaux des expressions régulières.
  * Le texte saisi par l'utilisateur est ainsi cherché tel quel dans MongoDB.
  */
@@ -876,6 +901,38 @@ export function createApp() {
     }
   });
 
+  /**
+   * Derniers fichiers publics (F10), du plus récent au plus ancien.
+   * Déclarée avant les routes /api/tracks/:id/... pour que "recent" ne soit
+   * jamais lu comme un identifiant.
+   */
+  app.get("/api/tracks/recent", auth, async (req, res, next) => {
+    try {
+      const limit = readRecentLimit(req.query.limit);
+      console.log(`[tracks] Lecture des pistes publiques récentes, limit=${limit}`);
+
+      const tracks = await Track.find({ visibility: "public" })
+        .sort({ createdAt: -1 })
+        .limit(limit);
+
+      // Les auteurs sont lus en une seule requête, avec seulement les champs publics.
+      const ownerIds = [...new Set(tracks.map((track) => String(track.ownerId)))];
+      const owners = await User.find({ _id: { $in: ownerIds } }).select("name hasAvatar");
+      const ownersById = new Map(owners.map((owner) => [owner.id, owner]));
+
+      // Une piste dont l'auteur n'existe plus n'est pas affichée.
+      const items = tracks
+        .filter((track) => ownersById.has(String(track.ownerId)))
+        .map((track) => recentTrackItem(track, ownersById.get(String(track.ownerId))));
+
+      console.log(`[tracks] ${items.length} piste(s) publique(s) récente(s) envoyée(s)`);
+      res.json({ items });
+    } catch (error) {
+      console.error("[tracks] Erreur de lecture des pistes publiques récentes", error);
+      next(error);
+    }
+  });
+
   /** Liste les destinataires d'un partage ; seul le propriétaire de la piste peut consulter. */
   app.get("/api/tracks/:id/shares", auth, async (req, res, next) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
@@ -1167,9 +1224,29 @@ export function createApp() {
     }
   });
 
-  /** Supprime la métadonnée et le fichier physique correspondant. */
+  /**
+   * Supprime la métadonnée et le fichier physique correspondant.
+   * 403 si l'utilisateur voit la piste sans en être propriétaire, 404 si elle lui est invisible.
+   */
   app.delete("/api/tracks/:id", auth, async (req, res, next) => {
     try {
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(404).json({ message: "Piste inconnue" });
+      }
+
+      // Même règle de visibilité que /audio et /download (canReadTrack, inchangée).
+      const found = await Track.findById(req.params.id);
+      const canRead = found ? await canReadTrack(found, req.auth.sub) : false;
+      const decision = trackDeleteDecision(found, req.auth.sub, canRead);
+      if (decision === "not-found") {
+        console.warn(`[tracks] Suppression : piste absente ou invisible ${req.params.id}`);
+        return res.status(404).json({ message: "Piste inconnue" });
+      }
+      if (decision === "forbidden") {
+        console.warn(`[tracks] Suppression refusée (pas propriétaire) : ${req.params.id}`);
+        return res.status(403).json({ message: "Seul le propriétaire peut supprimer cette piste" });
+      }
+
       const track = await Track.findOneAndDelete({
         _id: req.params.id,
         ownerId: req.auth.sub,

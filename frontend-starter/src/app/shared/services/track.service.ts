@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Page } from '../models/page.model';
 import { Track, TrackUpload } from '../models/track.model';
+import { RecentTrack } from '../models/recent-track.model';
 
 /** Encapsulates all HTTP operations for backing tracks. */
 @Injectable({ providedIn: 'root' })
@@ -53,5 +54,12 @@ export class TrackService {
 
   delete(id: string) {
     return this.http.delete(`/api/tracks/${id}`);
+  }
+
+  /** Derniers fichiers publics de tous les utilisateurs (F10). */
+  recent(limit = 10) {
+    return this.http.get<{ items: RecentTrack[] }>('/api/tracks/recent', {
+      params: { limit },
+    });
   }
 }

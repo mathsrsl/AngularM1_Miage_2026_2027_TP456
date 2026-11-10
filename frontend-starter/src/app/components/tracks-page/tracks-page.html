@@ -182,7 +182,7 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 15v5h14v-5"/></svg>
                 }
               </button>
-              <button type="button" class="btn-delete" (click)="remove(track)"
+              <button type="button" class="btn-delete" (click)="askDelete(track)"
                 [disabled]="deletingId() === track.id"
                 [attr.aria-label]="'Supprimer ' + track.title">
                 @if (deletingId() === track.id) { … } @else {
@@ -269,4 +269,15 @@
       }
     </article>
   </div>
+
+  <!-- F10 : derniers fichiers publics de tous les utilisateurs. -->
+  <app-recent-tracks />
+
+  <!-- F4 : confirmation de suppression dans une modale (§2.3). -->
+  @if (pendingDelete(); as track) {
+    <app-confirm-dialog title="Supprimer la piste"
+      [message]="'Supprimer « ' + track.title + ' » ? Le fichier sera définitivement effacé.'"
+      confirmLabel="Supprimer"
+      (confirmed)="confirmDelete()" (cancelled)="pendingDelete.set(null)" />
+  }
 </section>
