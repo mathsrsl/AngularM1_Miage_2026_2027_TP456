@@ -47,7 +47,7 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [x] [S1–S6] Ajouter la recherche permanente catégorisée (Tracks, Mes fichiers, Utilisateurs), sections empilées avec 5 suggestions max. par catégorie, indication du nombre restant et recherche complète par Entrée, dès 2 caractères après 300 ms ; résultats paginés et surlignés, filtres, tris et requête dans l'URL. Une requête publique vide affiche les pistes récentes.
 - [x] [S7] Ajouter l'onglet « Mes fichiers » pour rechercher ses pistes publiques et privées par `$text` MongoDB, sans les inclure dans l'index Atlas Search public.
 - [x] [S2–S7] Signaler discrètement le mode « recherche simplifiée » lorsque l'API utilise le repli MongoDB.
-- [ ] [L1–L6] Implémenter `PlayerService` à signals : lecteur persistant, file réordonnable, shuffle sans répétition, répétitions, raccourcis et sauvegarde locale.
+- [ ] [L1–L6] Implémenter `PlayerService` à signals : lecteur persistant, file réordonnable, shuffle sans répétition, répétitions, raccourcis et sauvegarde locale. (L1–L3 faits)
 - [ ] [PL1–PL5] Ajouter gestion et lecture des playlists, leur ordre et visibilité, et pistes indisponibles.
 - [ ] [V1–V3] Construire le graphe Web Audio partagé, les visualisations waveform/spectre/oscilloscope, pause en arrière-plan et respect de `prefers-reduced-motion`.
 - [ ] [E1–E6] Ajouter égaliseur 10 bandes, préréglages, preamp, balance, bypass, courbe de réponse et sauvegarde locale.

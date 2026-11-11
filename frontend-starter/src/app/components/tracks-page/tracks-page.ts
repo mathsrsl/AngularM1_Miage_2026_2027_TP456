@@ -13,6 +13,7 @@ import { TrackShare } from '../../shared/models/share.model';
 import { trackTagsValidator } from '../../shared/validators/track-upload.validators';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog';
 import { RecentTracksComponent } from '../recent-tracks/recent-tracks';
+import { PlayerService } from '../../shared/services/player.service';
 
 const AUDIO_TYPES = new Set([
   'audio/mpeg',
@@ -38,10 +39,11 @@ export class TracksPageComponent implements OnDestroy {
   private readonly snackBar = inject(MatSnackBar);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+  // Lecteur global (L1–L3) : remplace l'ancien <audio> local de la page.
+  readonly player = inject(PlayerService);
 
   @ViewChild('audioInput') audioInput?: ElementRef<HTMLInputElement>;
   @ViewChild('coverInput') coverInput?: ElementRef<HTMLInputElement>;
-  @ViewChild('audioPlayer') audioPlayer?: ElementRef<HTMLAudioElement>;
   private durationObjectUrl: string | null = null;
 
   readonly deletingId = signal<string | null>(null);
@@ -74,9 +76,6 @@ export class TracksPageComponent implements OnDestroy {
   readonly coverPreviewUrl = signal<string | null>(null);
   readonly draggingAudio = signal(false);
   
-  readonly playingTrack = signal<Track | null>(null);
-  private readonly audioTrackId = signal<string | null>(null);
-  readonly audioUrl = signal('');
   readonly audioError = signal('');
   
   readonly uploadForm = new FormGroup({
@@ -105,10 +104,6 @@ export class TracksPageComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     // evite les fuites de mémoire (Memory Leak) si composant détruit pendant qu'une piste est en mémoire
-    const currentUrl = this.audioUrl();
-    if (currentUrl) {
-      URL.revokeObjectURL(currentUrl);
-    }
     this.releaseDurationObjectUrl();
     this.revokeCoverPreview();
     for (const url of this.coverObjectUrls.values()) URL.revokeObjectURL(url);
@@ -411,37 +406,6 @@ export class TracksPageComponent implements OnDestroy {
     }
   }
 
-  togglePlayback(track: Track): void {
-    if (this.audioTrackId() === track.id && this.audioUrl()) {
-      const player = this.audioPlayer?.nativeElement;
-      if (player?.paused) {
-        void player.play().catch((error: unknown) => {
-          console.error('[TracksPage] Reprise impossible', error);
-          this.audioError.set('Impossible de reprendre ce morceau.');
-        });
-      } else {
-        player?.pause();
-      }
-      return;
-    }
-    this.play(track);
-  }
-
-  onPlaybackStarted(): void {
-    const track = this.tracks().find((item) => item.id === this.audioTrackId());
-    if (track) this.playingTrack.set(track);
-    this.audioError.set('');
-  }
-
-  onPlaybackPaused(): void {
-    this.playingTrack.set(null);
-  }
-
-  onPlaybackEnded(): void {
-    this.playingTrack.set(null);
-    this.audioTrackId.set(null);
-  }
-
   download(track: Track): void {
     if (this.downloadingId()) return;
     this.downloadingId.set(track.id);
@@ -607,27 +571,6 @@ export class TracksPageComponent implements OnDestroy {
     });
   }
 
-  play(track: Track): void {
-    this.audioError.set('');
-    this.playingTrack.set(track);
-    this.audioTrackId.set(track.id);
-    
-    this.service.audio(track.id).subscribe({
-      next: (blob) => {
-        console.debug('[TracksPage] Audio chargé', track.id);
-        const previousUrl = this.audioUrl();
-        if (previousUrl) URL.revokeObjectURL(previousUrl);
-        this.audioUrl.set(URL.createObjectURL(blob));
-      },
-      error: (err) => {
-        console.error('[TracksPage] Lecture impossible', err);
-        this.audioError.set("Impossible de lire ce morceau.");
-        this.playingTrack.set(null);
-        this.audioTrackId.set(null);
-      },
-    });
-  }
-
   // Piste en attente de confirmation dans la modale (F4).
   readonly pendingDelete = signal<Track | null>(null);
 
@@ -647,14 +590,8 @@ export class TracksPageComponent implements OnDestroy {
     this.service.delete(track.id).subscribe({
       next: () => {
         this.snackBar.open('Piste supprimée.', 'OK', { duration: 3000 });
-        // Si était en lecture -> arrête le lecteur
-        if (this.playingTrack()?.id === track.id) {
-          const url = this.audioUrl();
-          if (url) URL.revokeObjectURL(url);
-          this.audioUrl.set('');
-          this.playingTrack.set(null);
-          this.audioTrackId.set(null);
-        }
+        // La piste supprimée ne doit plus rester dans la file du lecteur global.
+        this.player.forget(track.id);
         this.deletingId.set(null);
         this.load();
       },

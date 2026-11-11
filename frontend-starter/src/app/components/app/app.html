@@ -99,3 +99,8 @@
 <main>
   <router-outlet />
 </main>
+
+<!-- L1 : lecteur global, la lecture continue quand on change de page. -->
+@if (auth.token()) {
+  <app-player-bar />
+}

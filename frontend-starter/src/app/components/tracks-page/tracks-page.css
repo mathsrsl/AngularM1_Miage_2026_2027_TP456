@@ -256,6 +256,13 @@
 }
 .btn-share svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.7; }
 .btn-share:hover { background: #dcece4; }
+/* L3 : boutons « à la suite » et « en fin de file ». */
+.btn-queue {
+  width: 34px; height: 34px; padding: 0;
+  color: #245544; background: #e8f1ed; border: 1px solid #d5e4dc; border-radius: 50%;
+  font-size: 1rem; line-height: 1;
+}
+.btn-queue:hover { background: #dcece4; }
 .btn-download {
   width: 34px; height: 34px; padding: 0;
   color: #245544; background: #e8f1ed; border: 1px solid #d5e4dc; border-radius: 50%;

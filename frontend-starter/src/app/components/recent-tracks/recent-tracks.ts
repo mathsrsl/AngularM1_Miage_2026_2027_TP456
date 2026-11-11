@@ -2,6 +2,7 @@ import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { RecentTrack } from '../../shared/models/recent-track.model';
 import { TrackService } from '../../shared/services/track.service';
+import { PlayerService } from '../../shared/services/player.service';
 
 /** Liste « Fichiers publics récemment ajoutés » (F10). */
 @Component({
@@ -12,6 +13,7 @@ import { TrackService } from '../../shared/services/track.service';
 })
 export class RecentTracksComponent implements OnInit, OnDestroy {
   private readonly tracks = inject(TrackService);
+  readonly player = inject(PlayerService);
 
   readonly items = signal<RecentTrack[]>([]);
   readonly coverUrls = signal<Record<string, string>>({});

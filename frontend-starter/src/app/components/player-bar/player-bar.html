@@ -1,0 +1,63 @@
+@if (player.queue().length) {
+  <!-- Espace réservé : la barre fixe ne cache pas le bas de la page. -->
+  <div class="spacer" aria-hidden="true"></div>
+
+  <section class="player-bar" aria-label="Lecteur audio">
+    @if (queueOpen()) {
+      <div class="queue" aria-label="File d'attente">
+        <h2>File d'attente</h2>
+        <ol cdkDropList (cdkDropListDropped)="onDrop($event)">
+          @for (track of player.queue(); track $index) {
+            <li cdkDrag [class.current]="$index === player.index()">
+              <span class="handle" cdkDragHandle aria-hidden="true" title="Glisser pour réordonner">⠿</span>
+              <button type="button" class="queue-title" (click)="player.playAt($index)">
+                {{ track.title }}
+              </button>
+              <button type="button" class="text-button" (click)="player.removeAt($index)"
+                [attr.aria-label]="'Retirer ' + track.title + ' de la file'">Retirer</button>
+            </li>
+          }
+        </ol>
+      </div>
+    }
+
+    <div class="controls">
+      <div class="now-playing">
+        <b>{{ player.current()?.title ?? 'Aucun morceau' }}</b>
+        @if (player.error()) {
+          <small class="error">{{ player.error() }}</small>
+        }
+      </div>
+
+      <div class="buttons">
+        <button type="button" (click)="player.previous()" aria-label="Morceau précédent">⏮</button>
+        <button type="button" (click)="player.togglePlay()"
+          [attr.aria-label]="player.playing() ? 'Pause' : 'Lecture'">
+          {{ player.playing() ? '⏸' : '▶' }}
+        </button>
+        <button type="button" (click)="player.next()" aria-label="Morceau suivant">⏭</button>
+      </div>
+
+      <div class="progress">
+        <span>{{ formatTime(player.currentTime()) }}</span>
+        <input type="range" min="0" step="0.1" aria-label="Position dans le morceau"
+          [max]="player.duration() || 0" [value]="player.currentTime()" (input)="onSeek($event)" />
+        <span>{{ formatTime(player.duration()) }}</span>
+      </div>
+
+      <div class="volume">
+        <button type="button" (click)="player.toggleMute()"
+          [attr.aria-label]="player.muted() ? 'Réactiver le son' : 'Couper le son'">
+          {{ player.muted() ? '🔇' : '🔊' }}
+        </button>
+        <input type="range" min="0" max="1" step="0.05" aria-label="Volume"
+          [value]="player.volume()" (input)="onVolume($event)" />
+      </div>
+
+      <button type="button" class="queue-toggle" (click)="queueOpen.set(!queueOpen())"
+        [attr.aria-expanded]="queueOpen()">
+        File d'attente ({{ player.queue().length }})
+      </button>
+    </div>
+  </section>
+}

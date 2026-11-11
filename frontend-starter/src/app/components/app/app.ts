@@ -9,10 +9,11 @@ import { SearchParameters, TrackHit } from '../../shared/models/search.model';
 import { UserService } from '../../shared/services/user.service';
 import { PublicUser } from '../../shared/models/public-user.model';
 import { Track } from '../../shared/models/track.model';
+import { PlayerBarComponent } from '../player-bar/player-bar';
 
 @Component({
   selector: 'app-root',
-  imports: [ReactiveFormsModule, RouterLink, RouterOutlet],
+  imports: [ReactiveFormsModule, RouterLink, RouterOutlet, PlayerBarComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
