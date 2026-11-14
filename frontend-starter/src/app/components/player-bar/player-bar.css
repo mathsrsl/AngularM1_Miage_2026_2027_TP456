@@ -45,6 +45,10 @@
   background: #276c57;
 }
 
+/* L4, L5 : boutons de mode, plus clairs quand ils sont actifs. */
+.buttons .mode { opacity: 0.55; }
+.buttons .mode.active { opacity: 1; background: #1d755e; }
+
 .progress { flex: 2 1 240px; }
 .progress input { flex: 1; padding: 0; }
 .volume input { width: 90px; padding: 0; }

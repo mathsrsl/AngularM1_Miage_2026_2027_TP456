@@ -2,7 +2,8 @@
   <!-- Espace réservé : la barre fixe ne cache pas le bas de la page. -->
   <div class="spacer" aria-hidden="true"></div>
 
-  <section class="player-bar" aria-label="Lecteur audio">
+  <section class="player-bar" aria-label="Lecteur audio"
+    title="Raccourcis : Espace lecture/pause, ← → ±5 s, N suivant, P précédent">
     @if (queueOpen()) {
       <div class="queue" aria-label="File d'attente">
         <h2>File d'attente</h2>
@@ -36,6 +37,13 @@
           {{ player.playing() ? '⏸' : '▶' }}
         </button>
         <button type="button" (click)="player.next()" aria-label="Morceau suivant">⏭</button>
+        <button type="button" class="mode" [class.active]="player.shuffle()" (click)="player.toggleShuffle()"
+          [attr.aria-pressed]="player.shuffle()" aria-label="Lecture aléatoire"
+          [title]="player.shuffle() ? 'Lecture aléatoire activée' : 'Lecture aléatoire désactivée'">🔀</button>
+        <button type="button" class="mode" [class.active]="player.repeat() !== 'off'" (click)="player.cycleRepeat()"
+          [attr.aria-label]="repeatLabel()" [title]="repeatLabel()">
+          {{ player.repeat() === 'one' ? '🔂' : '🔁' }}
+        </button>
       </div>
 
       <div class="progress">

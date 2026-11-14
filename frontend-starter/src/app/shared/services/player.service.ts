@@ -3,8 +3,37 @@ import { Track } from '../models/track.model';
 import { AuthService } from './auth.service';
 import { TrackService } from './track.service';
 
+/** L5 : aucune répétition, toute la liste, ou le morceau en cours. */
+export type RepeatMode = 'off' | 'all' | 'one';
+const REPEAT_MODES: RepeatMode[] = ['off', 'all', 'one'];
+
+/** Clé du localStorage : volume et modes (§5.1). Le mode muet n'est pas sauvegardé. */
+const STORAGE_KEY = 'gpc_player';
+
+/** Les seules informations d'un événement clavier utiles aux raccourcis (L6). */
+export interface ShortcutEvent {
+  key: string;
+  target: EventTarget | null;
+  ctrlKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+}
+
 /**
- * Lecteur audio global (L1–L3).
+ * L4 : mélange de Fisher-Yates. Renvoie une copie mélangée, sans modifier la liste reçue.
+ * `random` peut être remplacé dans les tests pour obtenir un ordre prévisible.
+ */
+export function fisherYates<T>(items: readonly T[], random: () => number = Math.random): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+/**
+ * Lecteur audio global (L1–L6).
  * Un seul élément Audio pour toute l'application : il vit dans ce service
  * (providedIn: 'root'), donc la lecture continue quand on change de page.
  */
@@ -22,6 +51,14 @@ export class PlayerService {
   /** Identifiant du morceau actuellement chargé dans l'élément audio. */
   private loadedTrackId: string | null = null;
 
+  /**
+   * L4 : ordre de lecture aléatoire, sous forme de positions dans la file.
+   * La file affichée garde l'ordre d'origine ; shufflePos désigne le morceau
+   * en cours dans cet ordre. Tout ce qui est après lui n'a pas encore été joué.
+   */
+  private shuffleOrder: number[] = [];
+  private shufflePos = -1;
+
   readonly queue = signal<Track[]>([]);
   readonly index = signal(-1);
   readonly playing = signal(false);
@@ -29,12 +66,15 @@ export class PlayerService {
   readonly duration = signal(0);
   readonly volume = signal(1);
   readonly muted = signal(false);
+  readonly shuffle = signal(false);
+  readonly repeat = signal<RepeatMode>('off');
   readonly error = signal('');
 
   /** Morceau en cours, ou null si la file est vide. */
   readonly current = computed<Track | null>(() => this.queue()[this.index()] ?? null);
 
   constructor() {
+    this.restoreSettings();
     // Déconnexion ou session expirée : on arrête la musique et on vide la file.
     effect(() => {
       if (!this.auth.token()) this.clear();
@@ -54,7 +94,7 @@ export class PlayerService {
       return;
     }
     const insertAt = this.index() + 1;
-    this.queue.update((queue) => [...queue.slice(0, insertAt), track, ...queue.slice(insertAt)]);
+    this.insertInQueue(insertAt, track, 'next');
     this.playAt(insertAt);
   }
 
@@ -67,12 +107,21 @@ export class PlayerService {
     }
   }
 
-  /** Lit le morceau à cette position de la file. */
+  /** Lit le morceau choisi par l'utilisateur (clic dans la file). */
   playAt(position: number): void {
-    const track = this.queue()[position];
-    if (!track) return;
-    this.index.set(position);
-    this.load(track);
+    if (!this.queue()[position]) return;
+    if (this.shuffle()) {
+      // Le morceau choisi devient le morceau en cours de l'ordre aléatoire :
+      // ceux qui n'ont pas encore été joués restent à jouer.
+      const k = this.shuffleOrder.indexOf(position);
+      if (k !== -1) {
+        this.shuffleOrder.splice(k, 1);
+        if (k <= this.shufflePos) this.shufflePos--;
+      }
+      this.shuffleOrder.splice(this.shufflePos + 1, 0, position);
+      this.shufflePos++;
+    }
+    this.start(position);
   }
 
   togglePlay(): void {
@@ -94,22 +143,34 @@ export class PlayerService {
     }
   }
 
-  /** Morceau suivant ; à la fin de la file, la lecture s'arrête. */
+  /** Morceau suivant (bouton ⏭, touche N, ou fin du morceau précédent). */
   next(): void {
-    if (this.index() + 1 < this.queue().length) {
-      this.playAt(this.index() + 1);
-    } else {
+    const target = this.advance();
+    if (target === null) {
+      // Fin de la file sans répétition : la lecture s'arrête.
       this.audio?.pause();
+      return;
     }
+    this.start(target);
   }
 
   /** Après 3 secondes de lecture, revient au début du morceau ; sinon morceau précédent. */
   previous(): void {
-    if (this.currentTime() > 3 || this.index() <= 0) {
+    if (this.currentTime() > 3) {
       this.seek(0);
       return;
     }
-    this.playAt(this.index() - 1);
+    if (this.shuffle()) {
+      if (this.shufflePos > 0) {
+        this.shufflePos--;
+        this.start(this.shuffleOrder[this.shufflePos]);
+      } else {
+        this.seek(0);
+      }
+      return;
+    }
+    if (this.index() > 0) this.start(this.index() - 1);
+    else this.seek(0);
   }
 
   seek(seconds: number): void {
@@ -118,11 +179,12 @@ export class PlayerService {
     this.currentTime.set(this.audio.currentTime);
   }
 
-  /** Volume entre 0 et 1. */
+  /** Volume entre 0 et 1, sauvegardé dans le localStorage. */
   setVolume(value: number): void {
     const volume = Math.min(1, Math.max(0, value));
     this.volume.set(volume);
     if (this.audio) this.audio.volume = volume;
+    this.saveSettings();
   }
 
   toggleMute(): void {
@@ -130,16 +192,79 @@ export class PlayerService {
     if (this.audio) this.audio.muted = this.muted();
   }
 
+  /**
+   * L4 : active ou désactive la lecture aléatoire.
+   * Désactiver rétablit l'ordre d'origine à partir du morceau en cours,
+   * car `index` désigne toujours sa position dans la file d'origine.
+   */
+  toggleShuffle(): void {
+    this.shuffle.update((shuffle) => !shuffle);
+    if (this.shuffle()) {
+      this.buildShuffleOrder();
+    } else {
+      this.shuffleOrder = [];
+      this.shufflePos = -1;
+    }
+    console.debug('[PlayerService] Lecture aléatoire', this.shuffle());
+    this.saveSettings();
+  }
+
+  /** L5 : un seul bouton, aucune → toute la liste → morceau en cours → aucune. */
+  cycleRepeat(): void {
+    const next = REPEAT_MODES[(REPEAT_MODES.indexOf(this.repeat()) + 1) % REPEAT_MODES.length];
+    this.repeat.set(next);
+    console.debug('[PlayerService] Répétition', next);
+    this.saveSettings();
+  }
+
+  /**
+   * L6 : Espace (lecture/pause), ← et → (±5 s), N et P (suivant, précédent).
+   * Renvoie true si la touche a été traitée (le composant appelle alors preventDefault).
+   */
+  handleShortcut(event: ShortcutEvent): boolean {
+    if (event.ctrlKey || event.altKey || event.metaKey) return false;
+    // Sans morceau, Espace doit continuer à faire défiler la page.
+    if (!this.current()) return false;
+
+    // On ne détourne pas la saisie ni les touches d'un bouton ou d'un lien qui a le focus.
+    const target = event.target as { tagName?: string; isContentEditable?: boolean } | null;
+    const tag = target?.tagName?.toUpperCase() ?? '';
+    if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(tag) || target?.isContentEditable) {
+      return false;
+    }
+
+    switch (event.key) {
+      case ' ':
+        this.togglePlay();
+        return true;
+      case 'ArrowLeft':
+        this.seek(this.currentTime() - 5);
+        return true;
+      case 'ArrowRight':
+        this.seek(Math.min(this.duration() || Infinity, this.currentTime() + 5));
+        return true;
+      case 'n':
+      case 'N':
+        this.next();
+        return true;
+      case 'p':
+      case 'P':
+        this.previous();
+        return true;
+      default:
+        return false;
+    }
+  }
+
   /** L3 : ajoute la piste juste après le morceau en cours (« à la suite »). */
   playNext(track: Track): void {
-    const insertAt = this.index() + 1;
-    this.queue.update((queue) => [...queue.slice(0, insertAt), track, ...queue.slice(insertAt)]);
+    this.insertInQueue(this.index() + 1, track, 'next');
     console.debug('[PlayerService] Ajout à la suite', track.id);
   }
 
   /** L3 : ajoute la piste en fin de file. */
   addToQueue(track: Track): void {
-    this.queue.update((queue) => [...queue, track]);
+    this.insertInQueue(this.queue().length, track, 'end');
     console.debug('[PlayerService] Ajout en fin de file', track.id);
   }
 
@@ -152,16 +277,36 @@ export class PlayerService {
 
     this.queue.set([...queue.slice(0, position), ...queue.slice(position + 1)]);
 
+    if (this.shuffle()) {
+      const k = this.shuffleOrder.indexOf(position);
+      if (k !== -1) {
+        this.shuffleOrder.splice(k, 1);
+        if (k <= this.shufflePos) this.shufflePos--;
+      }
+      // Les positions situées après le morceau retiré reculent d'une case.
+      this.shuffleOrder = this.shuffleOrder.map((item) => (item > position ? item - 1 : item));
+    }
+
     if (position < this.index()) {
       this.index.update((index) => index - 1);
     } else if (wasCurrent) {
-      // Le morceau suivant prend la place du morceau retiré.
-      if (position < this.queue().length) {
-        if (wasPlaying) this.playAt(position);
-        else this.stopAudio();
-      } else {
+      // Le morceau suivant (dans l'ordre de lecture) prend la place du morceau retiré.
+      let nextIndex: number | undefined;
+      if (this.shuffle()) {
+        nextIndex = this.shuffleOrder[this.shufflePos + 1];
+        if (nextIndex !== undefined) this.shufflePos++;
+      } else if (position < this.queue().length) {
+        nextIndex = position;
+      }
+
+      if (nextIndex === undefined) {
         this.stopAudio();
         this.index.set(-1);
+      } else if (wasPlaying) {
+        this.start(nextIndex);
+      } else {
+        this.stopAudio();
+        this.index.set(nextIndex);
       }
     }
   }
@@ -174,10 +319,14 @@ export class PlayerService {
     queue.splice(to, 0, moved);
     this.queue.set(queue);
 
-    const index = this.index();
-    if (from === index) this.index.set(to);
-    else if (from < index && to >= index) this.index.set(index - 1);
-    else if (from > index && to <= index) this.index.set(index + 1);
+    // Même déplacement appliqué aux positions, pour savoir où chaque morceau est arrivé.
+    const positions = queue.map((_, position) => position);
+    const [movedPosition] = positions.splice(from, 1);
+    positions.splice(to, 0, movedPosition);
+    const newPositionOf = (oldPosition: number) => positions.indexOf(oldPosition);
+
+    if (this.index() !== -1) this.index.set(newPositionOf(this.index()));
+    this.shuffleOrder = this.shuffleOrder.map(newPositionOf);
   }
 
   /** Retire toutes les occurrences d'une piste (par exemple après sa suppression). */
@@ -192,6 +341,104 @@ export class PlayerService {
     this.stopAudio();
     this.queue.set([]);
     this.index.set(-1);
+    this.shuffleOrder = [];
+    this.shufflePos = -1;
+  }
+
+  /** Lance le morceau à cette position, sans toucher à l'ordre aléatoire. */
+  private start(position: number): void {
+    const track = this.queue()[position];
+    if (!track) return;
+    this.index.set(position);
+    this.load(track);
+  }
+
+  /**
+   * Calcule la position du morceau suivant, ou null en fin de file sans répétition.
+   * En mode aléatoire, chaque morceau est joué une fois avant un nouveau mélange.
+   */
+  private advance(): number | null {
+    const length = this.queue().length;
+    if (!length) return null;
+
+    if (this.shuffle()) {
+      if (this.shufflePos + 1 < this.shuffleOrder.length) {
+        this.shufflePos++;
+        return this.shuffleOrder[this.shufflePos];
+      }
+      if (this.repeat() !== 'all') return null;
+      // Tout a été joué : nouveau tour avec un nouveau mélange.
+      this.shuffleOrder = this.newShuffleRound();
+      this.shufflePos = 0;
+      return this.shuffleOrder[0];
+    }
+
+    if (this.index() + 1 < length) return this.index() + 1;
+    return this.repeat() === 'all' ? 0 : null;
+  }
+
+  /** Ordre aléatoire de départ : le morceau en cours d'abord, puis les autres mélangés. */
+  private buildShuffleOrder(): void {
+    const positions = this.queue().map((_, position) => position);
+    const current = this.index();
+    if (current === -1) {
+      this.shuffleOrder = fisherYates(positions);
+      this.shufflePos = -1;
+    } else {
+      this.shuffleOrder = [current, ...fisherYates(positions.filter((position) => position !== current))];
+      this.shufflePos = 0;
+    }
+  }
+
+  /** Nouveau mélange complet, qui ne commence pas par le morceau qui vient d'être joué. */
+  private newShuffleRound(): number[] {
+    const order = fisherYates(this.queue().map((_, position) => position));
+    if (order.length > 1 && order[0] === this.index()) {
+      [order[0], order[1]] = [order[1], order[0]];
+    }
+    return order;
+  }
+
+  /** Insère une piste dans la file et met à jour l'index et l'ordre aléatoire. */
+  private insertInQueue(position: number, track: Track, shuffleSlot: 'next' | 'end'): void {
+    this.queue.update((queue) => [...queue.slice(0, position), track, ...queue.slice(position)]);
+    if (this.index() >= position) this.index.update((index) => index + 1);
+    if (!this.shuffle()) return;
+
+    this.shuffleOrder = this.shuffleOrder.map((item) => (item >= position ? item + 1 : item));
+    if (shuffleSlot === 'next') {
+      // « À la suite » : joué juste après le morceau en cours, même en aléatoire.
+      this.shuffleOrder.splice(this.shufflePos + 1, 0, position);
+    } else {
+      this.shuffleOrder.push(position);
+    }
+  }
+
+  /** Relit le volume et les modes sauvegardés ; une valeur invalide est ignorée. */
+  private restoreSettings(): void {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (typeof saved.volume === 'number' && saved.volume >= 0 && saved.volume <= 1) {
+        this.volume.set(saved.volume);
+      }
+      if (typeof saved.shuffle === 'boolean') this.shuffle.set(saved.shuffle);
+      if (REPEAT_MODES.includes(saved.repeat)) this.repeat.set(saved.repeat);
+    } catch (error) {
+      console.warn('[PlayerService] Réglages locaux illisibles : valeurs par défaut', error);
+    }
+  }
+
+  private saveSettings(): void {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ volume: this.volume(), shuffle: this.shuffle(), repeat: this.repeat() }),
+      );
+    } catch (error) {
+      console.warn('[PlayerService] Réglages non sauvegardés', error);
+    }
   }
 
   /** Charge le morceau en blob (le JWT est ajouté par l'intercepteur), puis le lance. */
@@ -221,6 +468,19 @@ export class PlayerService {
         this.error.set('Impossible de charger ce morceau.');
       },
     });
+  }
+
+  /** L5 : fin d'un morceau. En mode « morceau en cours », il reprend du début. */
+  private onEnded(): void {
+    if (this.repeat() === 'one' && this.audio) {
+      this.audio.currentTime = 0;
+      void this.audio.play().catch((error: unknown) => {
+        console.error('[PlayerService] Répétition impossible', error);
+        this.error.set('Impossible de relancer ce morceau.');
+      });
+      return;
+    }
+    this.next();
   }
 
   private stopAudio(): void {
@@ -253,7 +513,7 @@ export class PlayerService {
     audio.addEventListener('loadedmetadata', () => {
       this.duration.set(Number.isFinite(audio.duration) ? audio.duration : 0);
     });
-    audio.addEventListener('ended', () => this.next());
+    audio.addEventListener('ended', () => this.onEnded());
     this.audio = audio;
     return audio;
   }

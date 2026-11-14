@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { DOCUMENT } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { PlayerService } from './player.service';
+import { fisherYates, PlayerService, ShortcutEvent } from './player.service';
 import { AuthService } from './auth.service';
 import { Track } from '../models/track.model';
 
@@ -240,5 +240,218 @@ describe('PlayerService', () => {
     expect(player.queue()).toEqual([]);
     expect(player.current()).toBeNull();
     expect(player.playing()).toBe(false);
+  });
+
+  // ----- Phase 3 : L4 (aléatoire), L5 (répétition), L6 (raccourcis), sauvegarde locale -----
+
+  /** Répond à la requête audio en attente et renvoie l'id du morceau en cours. */
+  function flushCurrent(): string {
+    httpTesting.expectOne((request) => request.url.endsWith('/audio')).flush(new Blob(['son']));
+    return player.current()?.id ?? '';
+  }
+
+  /** Événement clavier minimal pour handleShortcut(). */
+  function key(name: string, extra: Partial<ShortcutEvent> = {}): ShortcutEvent {
+    return { key: name, target: null, ctrlKey: false, altKey: false, metaKey: false, ...extra };
+  }
+
+  it('fisherYates() renvoie une permutation, prévisible avec un random fixe, sans modifier la liste', () => {
+    const items = [1, 2, 3, 4];
+
+    expect(fisherYates(items, () => 0)).toEqual([2, 3, 4, 1]);
+    expect([...fisherYates(items)].sort()).toEqual([1, 2, 3, 4]);
+    expect(items).toEqual([1, 2, 3, 4]);
+  });
+
+  it('aléatoire : le morceau en cours reste le premier et chaque morceau est joué une fois', () => {
+    ['a', 'b', 'c', 'd', 'e'].forEach((id) => player.addToQueue(track(id)));
+    player.playAt(0);
+    flushAudio('a');
+    player.toggleShuffle();
+
+    const played = ['a'];
+    for (let i = 0; i < 4; i++) {
+      player.next();
+      played.push(flushCurrent());
+    }
+    expect([...played].sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
+
+    // Tout a été joué et la répétition est désactivée : la lecture s'arrête.
+    player.next();
+    expect(player.playing()).toBe(false);
+  });
+
+  it('désactiver l\'aléatoire reprend l\'ordre d\'origine à partir du morceau en cours', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    ['a', 'b', 'c', 'd', 'e'].forEach((id) => player.addToQueue(track(id)));
+    player.playAt(0);
+    flushAudio('a');
+    player.toggleShuffle(); // ordre aléatoire : a, c, d, e, b
+
+    player.next();
+    expect(flushCurrent()).toBe('c');
+
+    player.toggleShuffle();
+    player.next();
+    expect(flushCurrent()).toBe('d');
+    expect(player.queue().map((item) => item.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    random.mockRestore();
+  });
+
+  it('aléatoire : « à la suite » est joué juste après le morceau en cours', () => {
+    ['a', 'b', 'c', 'd'].forEach((id) => player.addToQueue(track(id)));
+    player.playAt(0);
+    flushAudio('a');
+    player.toggleShuffle();
+
+    player.playNext(track('z'));
+    player.next();
+
+    expect(flushCurrent()).toBe('z');
+  });
+
+  it('aléatoire : retirer un morceau garde un ordre de lecture cohérent', () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    ['a', 'b', 'c', 'd'].forEach((id) => player.addToQueue(track(id)));
+    player.playAt(0);
+    flushAudio('a');
+    player.toggleShuffle(); // ordre aléatoire : a, c, d, b
+
+    player.removeAt(2); // retire c
+    player.next();
+    expect(flushCurrent()).toBe('d');
+    player.next();
+    expect(flushCurrent()).toBe('b');
+    player.next();
+    expect(player.playing()).toBe(false);
+    random.mockRestore();
+  });
+
+  it('cycleRepeat() passe de aucune à toute la liste, puis au morceau en cours, puis à aucune', () => {
+    expect(player.repeat()).toBe('off');
+    player.cycleRepeat();
+    expect(player.repeat()).toBe('all');
+    player.cycleRepeat();
+    expect(player.repeat()).toBe('one');
+    player.cycleRepeat();
+    expect(player.repeat()).toBe('off');
+  });
+
+  it('répétition du morceau : la fin du morceau le relance du début', () => {
+    ['a', 'b'].forEach((id) => player.addToQueue(track(id)));
+    player.playAt(0);
+    flushAudio('a');
+    player.cycleRepeat();
+    player.cycleRepeat(); // 'one'
+
+    FakeAudio.last!.currentTime = 50;
+    FakeAudio.last!.emit('ended');
+
+    expect(player.current()?.id).toBe('a');
+    expect(FakeAudio.last!.currentTime).toBe(0);
+    expect(player.playing()).toBe(true);
+  });
+
+  it('répétition de toute la liste : après le dernier morceau, retour au premier', () => {
+    ['a', 'b'].forEach((id) => player.addToQueue(track(id)));
+    player.playAt(1);
+    flushAudio('b');
+    player.cycleRepeat(); // 'all'
+
+    FakeAudio.last!.emit('ended');
+
+    expect(flushCurrent()).toBe('a');
+  });
+
+  it('aléatoire + toute la liste : chaque tour joue tous les morceaux une fois', () => {
+    ['a', 'b', 'c'].forEach((id) => player.addToQueue(track(id)));
+    player.playAt(0);
+    flushAudio('a');
+    player.toggleShuffle();
+    player.cycleRepeat(); // 'all'
+
+    const firstRound = ['a'];
+    for (let i = 0; i < 2; i++) {
+      player.next();
+      firstRound.push(flushCurrent());
+    }
+    const secondRound: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      player.next();
+      secondRound.push(flushCurrent());
+    }
+
+    expect([...firstRound].sort()).toEqual(['a', 'b', 'c']);
+    expect([...secondRound].sort()).toEqual(['a', 'b', 'c']);
+    expect(secondRound[0]).not.toBe(firstRound[2]);
+  });
+
+  it('raccourcis : Espace, flèches ±5 s, N et P', () => {
+    ['a', 'b'].forEach((id) => player.addToQueue(track(id)));
+    player.playAt(0);
+    flushAudio('a');
+    FakeAudio.last!.duration = 100;
+    FakeAudio.last!.emit('loadedmetadata');
+
+    expect(player.handleShortcut(key(' '))).toBe(true);
+    expect(player.playing()).toBe(false);
+    player.handleShortcut(key(' '));
+    expect(player.playing()).toBe(true);
+
+    player.seek(20);
+    player.handleShortcut(key('ArrowRight'));
+    expect(player.currentTime()).toBe(25);
+    player.handleShortcut(key('ArrowLeft'));
+    expect(player.currentTime()).toBe(20);
+
+    expect(player.handleShortcut(key('N'))).toBe(true);
+    expect(flushCurrent()).toBe('b');
+
+    player.seek(0);
+    expect(player.handleShortcut(key('p'))).toBe(true);
+    expect(flushCurrent()).toBe('a');
+  });
+
+  it('raccourcis ignorés pendant la saisie, avec Ctrl, ou sans morceau', () => {
+    expect(player.handleShortcut(key(' '))).toBe(false);
+
+    player.play(track('a'));
+    flushAudio('a');
+
+    expect(player.handleShortcut(key(' ', { target: { tagName: 'input' } as unknown as EventTarget }))).toBe(false);
+    expect(player.handleShortcut(key('n', { ctrlKey: true }))).toBe(false);
+    expect(player.handleShortcut(key('x'))).toBe(false);
+    expect(player.playing()).toBe(true);
+  });
+
+  it('le volume et les modes sont sauvegardés puis relus, sans le mode muet', () => {
+    player.setVolume(0.3);
+    player.toggleShuffle();
+    player.cycleRepeat();
+    player.toggleMute();
+
+    expect(JSON.parse(localStorage.getItem('gpc_player') ?? '{}')).toEqual({
+      volume: 0.3,
+      shuffle: true,
+      repeat: 'all',
+    });
+
+    const restored = TestBed.runInInjectionContext(() => new PlayerService());
+    expect(restored.volume()).toBe(0.3);
+    expect(restored.shuffle()).toBe(true);
+    expect(restored.repeat()).toBe('all');
+    expect(restored.muted()).toBe(false);
+  });
+
+  it('des réglages sauvegardés invalides sont ignorés', () => {
+    localStorage.setItem('gpc_player', '{"volume":5,"shuffle":"oui","repeat":"toujours"}');
+    const fromInvalid = TestBed.runInInjectionContext(() => new PlayerService());
+    expect(fromInvalid.volume()).toBe(1);
+    expect(fromInvalid.shuffle()).toBe(false);
+    expect(fromInvalid.repeat()).toBe('off');
+
+    localStorage.setItem('gpc_player', 'pas du json');
+    const fromBroken = TestBed.runInInjectionContext(() => new PlayerService());
+    expect(fromBroken.volume()).toBe(1);
   });
 });

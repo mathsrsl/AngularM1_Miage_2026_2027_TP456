@@ -1,17 +1,36 @@
 import { Component, inject, signal } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
-import { PlayerService } from '../../shared/services/player.service';
+import { PlayerService, RepeatMode } from '../../shared/services/player.service';
 
-/** Lecteur fixe en bas de l'écran (L1, L2) avec sa file d'attente (L3). */
+/** Libellés du bouton de répétition (L5). */
+const REPEAT_LABELS: Record<RepeatMode, string> = {
+  off: 'Répétition : aucune',
+  all: 'Répétition : toute la liste',
+  one: 'Répétition : morceau en cours',
+};
+
+/** Lecteur fixe en bas de l'écran (L1, L2), file d'attente (L3), modes (L4, L5) et raccourcis (L6). */
 @Component({
   selector: 'app-player-bar',
   imports: [CdkDropList, CdkDrag, CdkDragHandle],
   templateUrl: './player-bar.html',
   styleUrl: './player-bar.css',
+  host: {
+    // L6 : la barre est présente sur toutes les pages, les raccourcis aussi.
+    '(document:keydown)': 'onKeydown($event)',
+  },
 })
 export class PlayerBarComponent {
   readonly player = inject(PlayerService);
   readonly queueOpen = signal(false);
+
+  repeatLabel(): string {
+    return REPEAT_LABELS[this.player.repeat()];
+  }
+
+  onKeydown(event: KeyboardEvent): void {
+    if (this.player.handleShortcut(event)) event.preventDefault();
+  }
 
   /** Barre de progression : l'utilisateur clique ou fait glisser le curseur. */
   onSeek(event: Event): void {
