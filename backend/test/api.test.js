@@ -270,3 +270,23 @@ test("la suppression avec un identifiant invalide renvoie 404", async () => {
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), { message: "Piste inconnue" });
 });
+
+test("la suppression du compte exige un token", async () => {
+  const response = await fetch(`${base}/api/users/me`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: "12345678" }),
+  });
+  assert.equal(response.status, 401);
+});
+
+test("la suppression du compte exige le mot de passe (400 sans interroger MongoDB)", async () => {
+  for (const body of [{}, { password: "" }, { password: 42 }]) {
+    const response = await fetch(`${base}/api/users/me`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${testToken()}` },
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 400);
+  }
+});

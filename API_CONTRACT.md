@@ -13,6 +13,7 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | PUT | `/users/me/password` | `{currentPassword,newPassword}` + JWT ; nouveau mot de passe : 8 caractères minimum | `204` ; `400` données invalides ; `401` ancien mot de passe incorrect ou authentification invalide ; `404` utilisateur absent |
 | PUT | `/users/me` | `{name?, bio?}` + JWT (seuls les champs envoyés sont modifiés ; `bio` 280 caractères max.) | `200 User` ; `400` validation |
 | PUT | `/users/me/avatar` | multipart `avatar` (PNG, JPEG ou WebP, 2 Mo max.) + JWT | `200 User` ; `400` image absente ou format refusé ; `413` fichier trop gros |
+| DELETE | `/users/me` | `{password}` + JWT | `204` compte supprimé avec ses pistes (et leurs fichiers audio et pochettes), son avatar, ses playlists, ses partages (envoyés et reçus) et ses amitiés ; `400` mot de passe absent ; `401` non authentifié ou « Mot de passe incorrect » ; `404` utilisateur absent. Les morceaux supprimés deviennent « indisponibles » dans les playlists des autres. Un fichier non supprimé est journalisé sans empêcher la réponse `204` |
 | GET | `/users?q=&page=1` | JWT ; `q` : texte cherché dans le nom (insensible à la casse, caractères spéciaux pris littéralement) ; `page` facultatif (1 par défaut) ; 10 résultats par page | `200 Page<PublicUser>` triée par nom ; `q` absent ou vide → page vide `{items:[],page,limit:10,total:0,pages:1}` ; `401` non authentifié |
 | GET | `/users/:id` | JWT + identifiant d'utilisateur | `200 PublicProfile` = `PublicUser` + `tracks` (pistes `public` uniquement, plus récentes d'abord) ; `401` non authentifié ; `404` identifiant invalide ou utilisateur inconnu |
 | GET | `/users/:id/avatar` | JWT | image (`Content-Type` selon le format) ; `404` si l'utilisateur n'a pas d'avatar |
@@ -34,9 +35,20 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 | DELETE | `/tracks/:id/shares/:userId` | JWT (propriétaire uniquement) | `204` ; `404` piste absente ou non détenue |
 | DELETE | `/tracks/:id/shares` | JWT (propriétaire uniquement) | `204`, arrête tous les partages ; `404` piste absente ou non détenue |
 | GET | `/shares/received?page=1` | JWT ; 10 résultats par page | `200 Page<SharedTrack>` avec propriétaire et date de partage ; pistes supprimées ou accès révoqués non exposés |
+| GET | `/playlists?page=1&limit=10` | JWT ; `limit` de 1 à 20 | `200 Page<PlaylistSummary>` : playlists de l'utilisateur, plus récentes d'abord |
+| POST | `/playlists` | `{name, description?, visibility?}` + JWT ; `name` 1 à 60 caractères, `description` 500 caractères max., `visibility` `private` (par défaut) ou `public` | `201 PlaylistDetail` ; `400` validation |
+| GET | `/playlists/:id` | JWT ; propriétaire, ou tout utilisateur si la playlist est publique | `200 PlaylistDetail` ; `404` identifiant invalide, playlist absente ou privée d'un autre utilisateur |
+| PATCH | `/playlists/:id` | `{name?, description?, visibility?}` + JWT (propriétaire uniquement) ; seuls les champs envoyés sont modifiés | `200 PlaylistDetail` ; `400` validation ou corps vide ; `403` playlist publique d'un autre ; `404` absente ou invisible |
+| DELETE | `/playlists/:id` | JWT (propriétaire uniquement) | `204` (les pistes ne sont pas supprimées) ; `403` playlist publique d'un autre ; `404` absente ou invisible |
+| POST | `/playlists/:id/tracks` | `{trackId, position?}` + JWT (propriétaire uniquement) ; piste lisible par l'utilisateur (la sienne, publique, ou partagée avec une amitié acceptée) ; `position` de 0 à la longueur, fin de liste par défaut ; doublons autorisés ; 200 morceaux max. | `200 PlaylistDetail` ; `400` identifiant de piste ou position invalide, playlist pleine ; `403` ; `404` playlist ou piste absente ou inaccessible |
+| DELETE | `/playlists/:id/tracks/:position` | JWT (propriétaire uniquement) ; position comptée à partir de 0 | `200 PlaylistDetail` ; `400` position invalide ; `403` ; `404` |
+| PUT | `/playlists/:id/order` | `{trackIds: string[]}` + JWT (propriétaire uniquement) : exactement les mêmes morceaux, doublons compris, dans le nouvel ordre | `200 PlaylistDetail` ; `400` liste différente ; `403` ; `404` |
+| GET | `/users/:id/playlists` | JWT | `200 {items: PlaylistSummary[]}` : playlists publiques de cet utilisateur ; `404` identifiant invalide ou utilisateur absent |
 | DELETE | `/tracks/:id` | JWT + identifiant de piste, sans corps (propriétaire uniquement) | `204` piste, partages et fichiers supprimés ; `401` non authentifié ; `403` piste visible (publique, ou partagée avec une amitié acceptée) mais d'un autre propriétaire ; `404` identifiant invalide, piste absente ou invisible ; `500` métadonnée supprimée mais fichier non supprimé |
 
 `PublicUser` contient uniquement `id`, `name` et `hasAvatar` (l'avatar se lit via `GET /users/:id/avatar`) : l'e-mail et la biographie ne sont jamais exposés aux autres utilisateurs.
+
+`PlaylistSummary` contient `id`, `ownerId` (identifiant texte), `name`, `description`, `visibility`, `trackCount`, `createdAt` et `updatedAt`. `PlaylistDetail` ajoute `owner` (un `PublicUser`) et `tracks`, une liste ordonnée de `{position, available, track}` : `available` vaut `false` et `track` vaut `null` lorsque le morceau a été supprimé, que son partage a été arrêté ou que la personne qui consulte ne peut pas le lire ; le titre d'un morceau indisponible n'est jamais exposé.
 
 `RecentTrack` contient `track` (une `Track`, dont `ownerId` reste un identifiant texte) et `owner` (un `PublicUser` : `id`, `name`, `hasAvatar` uniquement).
 

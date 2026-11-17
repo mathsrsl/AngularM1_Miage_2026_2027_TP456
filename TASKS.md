@@ -9,7 +9,7 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [x] [U7] Ajouter upload d'avatar (PNG/JPEG/WebP, 2 Mo) via `PUT /users/me/avatar`.
 - [x] [U8] Ajouter profil public `GET /users/:id` avec les pistes publiques.
 - [x] [U9] Ajouter recherche paginée d'utilisateurs par nom `GET /users?q=&page=` sans fuite d'e-mail.
-- [ ] [U10] Ajouter `DELETE /users/me` et supprimer les pistes, partages, playlists et fichiers associés.
+- [x] [U10] Ajouter `DELETE /users/me` et supprimer les pistes, partages, playlists et fichiers associés.
 - [x] [F5] Étendre Track et l'upload multipart : description, tags, visibilité, pochette et durée ; valider les champs et nettoyer les fichiers orphelins.
 - [ ] [F6, F8] Cadrer les critères de modification et de détail (« à voir ») avant d'ajouter `PATCH /tracks/:id` et `GET /tracks/:id`.
 - [x] [F3, P1, P3] Autoriser la lecture audio au propriétaire, au public et aux destinataires ayant encore accès ; respecter Range et renvoyer `404` aux autres.
@@ -23,7 +23,7 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [ ] [S2–S6] Indexer uniquement les pistes publiques via une vue MongoDB et Atlas Search ; implémenter recherche plein texte, suggestions en réutilisant `/search`, pertinence, filtres, tris et synchronisation des métadonnées de recherche.
 - [x] [S7] Ajouter l'index `$text` MongoDB et `GET /tracks/mine/search?q=` pour les pistes du propriétaire, privées ou publiques, avec complétion insensible à la casse des préfixes de mots.
 - [x] [S2–S7] Ajouter le repli MongoDB `$text` si Atlas Search est indisponible, en limitant strictement la recherche publique aux pistes publiques et la recherche personnelle au propriétaire.
-- [ ] [PL1–PL5] Ajouter Playlist et routes CRUD, ajout/retrait par position, ordre, visibilité et contrôles d'accès.
+- [x] [PL1–PL5] Ajouter Playlist et routes CRUD, ajout/retrait par position, ordre, visibilité et contrôles d'accès.
 - [ ] [API] Faire l'audit final de `API_CONTRACT.md` lorsque les routes V1 prévues sont implémentées.
 
 ## Frontend
@@ -59,7 +59,7 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [ ] [F3, F5, F7, F10, §8] Ajouter les tests backend d'upload, nettoyage, lecture Range, droits audio/téléchargement et pistes récentes.
 - [ ] [P1–P6, §8] Ajouter les tests backend des invitations, partages, droits, révocations immédiates et suppressions d'amitié.
 - [ ] [S2–S7, §8] Ajouter les tests backend d'Atlas Search, indexation via vue publique, suggestions, recherche personnelle et repli MongoDB simulé.
-- [ ] [PL1–PL5, §8] Ajouter les tests backend des playlists, doublons et pistes devenues indisponibles.
+- [x] [PL1–PL5, §8] Ajouter les tests backend des playlists, doublons et pistes devenues indisponibles.
 - [ ] [U6–U10, F4–F10, P1–P6, §8] Ajouter les tests Angular des services, validations, formulaires, confirmations et composants concernés.
 - [ ] [S1–S7, §8] Ajouter les tests Angular de suggestions avec debounce, résultats, URL, filtres, mode simplifié et séparation public/personnel.
 - [ ] [L1–L6, E1–E6, §8] Ajouter les tests du lecteur, de la file, des répétitions, de l'égaliseur et des préréglages. (lecteur fait)

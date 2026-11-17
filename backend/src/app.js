@@ -13,6 +13,8 @@ import { Friendship } from "./models/Friendship.js";
 import { Share } from "./models/Share.js";
 import { createSearchRouter } from "./routes/search.routes.js";
 import { syncTrackSearchAuthor } from "./search/search-author.js";
+import { Playlist } from "./models/Playlist.js";
+import { createPlaylistRouter } from "./playlists/playlists.routes.js";
 
 // Les fichiers audio restent sur le disque du serveur dans ce TP.
 // MongoDB ne conserve que leurs métadonnées : titre, nom, taille, etc.
@@ -505,6 +507,67 @@ export function createApp() {
       return res.status(204).end();
     } catch (error) {
       console.error("[user] Erreur de changement du mot de passe", error);
+      next(error);
+    }
+  });
+
+  /**
+   * U10 : supprime le compte après confirmation du mot de passe, avec ses pistes
+   * (et leurs fichiers), son avatar, ses playlists, ses partages et ses amitiés.
+   * L'utilisateur est supprimé en dernier dans la base : si une étape échoue,
+   * le compte existe encore et la suppression peut être relancée.
+   */
+  app.delete("/api/users/me", auth, async (req, res, next) => {
+    const password = req.body?.password;
+    if (typeof password !== "string" || !password) {
+      return res.status(400).json({ message: "Le mot de passe est requis pour supprimer le compte" });
+    }
+
+    try {
+      const user = await User.findById(req.auth.sub).select("+passwordHash +avatarStoredName");
+      if (!user) {
+        return res.status(404).json({ message: "Utilisateur inconnu" });
+      }
+      if (!(await user.verifyPassword(password))) {
+        console.warn(`[user] Suppression du compte refusée (mot de passe incorrect) : ${user.id}`);
+        return res.status(401).json({ message: "Mot de passe incorrect" });
+      }
+
+      // Noms des fichiers à effacer du disque, lus avant la suppression en base.
+      const tracks = await Track.find({ ownerId: user.id }).select("+storedName +coverStoredName");
+      const filePaths = [];
+      for (const track of tracks) {
+        filePaths.push(path.join(UPLOADS, track.storedName));
+        if (track.coverStoredName) filePaths.push(path.join(COVERS, track.coverStoredName));
+      }
+
+      const [shares, friendships, playlists] = await Promise.all([
+        Share.deleteMany({ $or: [{ ownerId: user.id }, { recipientId: user.id }] }),
+        Friendship.deleteMany({ $or: [{ requesterId: user.id }, { recipientId: user.id }] }),
+        Playlist.deleteMany({ ownerId: user.id }),
+      ]);
+      const deletedTracks = await Track.deleteMany({ ownerId: user.id });
+      await user.deleteOne();
+      console.log(
+        `[user] Compte supprimé : ${user.id} (${deletedTracks.deletedCount} piste(s), ` +
+          `${playlists.deletedCount} playlist(s), ${shares.deletedCount} partage(s), ` +
+          `${friendships.deletedCount} amitié(s))`,
+      );
+
+      // Les fichiers sont effacés en dernier ; un échec est journalisé sans annuler la suppression.
+      for (const filePath of filePaths) {
+        try {
+          await fsPromises.unlink(filePath);
+          console.log(`[user] Fichier supprimé : ${filePath}`);
+        } catch (error) {
+          console.error(`[user] Fichier orphelin non supprimé : ${filePath}`, error);
+        }
+      }
+      if (user.avatarStoredName) await deleteAvatarFile(user.avatarStoredName);
+
+      res.status(204).end();
+    } catch (error) {
+      console.error("[user] Erreur de suppression du compte", error);
       next(error);
     }
   });
@@ -1287,6 +1350,9 @@ export function createApp() {
 
   // Le routeur dédié garde les règles de recherche hors du point d'entrée global.
   app.use("/api", createSearchRouter({ auth }));
+
+  // Playlists (§5.2) : même règle d'accès aux pistes que /audio et /download.
+  app.use("/api", createPlaylistRouter({ auth, canReadTrack }));
 
   /** Gestionnaire central des erreurs connues de l'application. */
   app.use((error, _req, res, next) => {
