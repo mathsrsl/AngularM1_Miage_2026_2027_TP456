@@ -50,6 +50,8 @@ export class PlayerService {
   private loadingId = 0;
   /** Identifiant du morceau actuellement chargé dans l'élément audio. */
   private loadedTrackId: string | null = null;
+  /** Morceaux indisponibles (404) rencontrés à la suite : évite de boucler si aucun n'est lisible. */
+  private failedInARow = 0;
 
   /**
    * L4 : ordre de lecture aléatoire, sous forme de positions dans la file.
@@ -107,9 +109,30 @@ export class PlayerService {
     }
   }
 
+  /**
+   * PL4 : lit toute une playlist, dans l'ordre ou en aléatoire.
+   * La file est remplacée par les morceaux reçus (les morceaux indisponibles
+   * ont déjà été retirés par l'appelant : la lecture les saute).
+   */
+  playList(tracks: Track[], shuffled = false): void {
+    if (!tracks.length) return;
+    this.clear();
+    this.failedInARow = 0;
+    this.queue.set([...tracks]);
+    if (this.shuffle() !== shuffled) {
+      this.shuffle.set(shuffled);
+      this.saveSettings();
+    }
+    // Aucun morceau en cours : en aléatoire, tous les morceaux sont mélangés.
+    if (shuffled) this.buildShuffleOrder();
+    console.debug('[PlayerService] Lecture d\'une playlist', tracks.length, shuffled ? '(aléatoire)' : '');
+    this.next();
+  }
+
   /** Lit le morceau choisi par l'utilisateur (clic dans la file). */
   playAt(position: number): void {
     if (!this.queue()[position]) return;
+    this.failedInARow = 0;
     if (this.shuffle()) {
       // Le morceau choisi devient le morceau en cours de l'ordre aléatoire :
       // ceux qui n'ont pas encore été joués restent à jouer.
@@ -452,6 +475,7 @@ export class PlayerService {
       next: (blob) => {
         if (loadingId !== this.loadingId) return;
         console.debug('[PlayerService] Morceau chargé', track.id);
+        this.failedInARow = 0;
         this.releaseObjectUrl();
         this.objectUrl = URL.createObjectURL(blob);
         audio.src = this.objectUrl;
@@ -466,6 +490,17 @@ export class PlayerService {
         console.error('[PlayerService] Chargement impossible', track.id, error);
         this.playing.set(false);
         this.error.set('Impossible de charger ce morceau.');
+
+        // §5.2 : un morceau devenu indisponible (supprimé, partage arrêté) est sauté,
+        // sauf si tous les morceaux de la file ont échoué l'un après l'autre.
+        if (error?.status === 404) {
+          this.failedInARow++;
+          if (this.failedInARow < this.queue().length) {
+            console.warn('[PlayerService] Morceau indisponible, passage au suivant', track.id);
+            this.error.set('Morceau indisponible : passage au suivant.');
+            this.next();
+          }
+        }
       },
     });
   }

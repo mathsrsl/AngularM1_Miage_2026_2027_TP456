@@ -32,7 +32,7 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [x] [U6] Ajouter le formulaire de changement de mot de passe avec validation et retour utilisateur.
 - [x] [U7] Ajouter l'édition du profil, l'avatar et la biographie.
 - [x] [U8, U9] Ajouter le profil public et la recherche d'utilisateurs.
-- [ ] [U10] Ajouter la suppression de compte avec confirmation et retour utilisateur.
+- [x] [U10] Ajouter la suppression de compte avec confirmation et retour utilisateur.
 - [x] [F5, F9] Enrichir le formulaire d'upload : champs, validations, erreurs, pochette, visibilité, progression et glisser-déposer.
 - [x] [F5] Présenter la bibliothèque en lignes à métadonnées alignées, avec pochette de remplacement et commandes de lecture/pause et suppression.
 - [x] [F5] Charger les pochettes disponibles et garder le SVG de remplacement lorsqu'il n'y en a pas.
@@ -48,7 +48,7 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [x] [S7] Ajouter l'onglet « Mes fichiers » pour rechercher ses pistes publiques et privées par `$text` MongoDB, sans les inclure dans l'index Atlas Search public.
 - [x] [S2–S7] Signaler discrètement le mode « recherche simplifiée » lorsque l'API utilise le repli MongoDB.
 - [x] [L1–L6] Implémenter `PlayerService` à signals : lecteur persistant, file réordonnable, shuffle sans répétition, répétitions, raccourcis et sauvegarde locale.
-- [ ] [PL1–PL5] Ajouter gestion et lecture des playlists, leur ordre et visibilité, et pistes indisponibles.
+- [x] [PL1–PL5] Ajouter gestion et lecture des playlists, leur ordre et visibilité, et pistes indisponibles.
 - [ ] [V1–V3] Construire le graphe Web Audio partagé, les visualisations waveform/spectre/oscilloscope, pause en arrière-plan et respect de `prefers-reduced-motion`.
 - [ ] [E1–E6] Ajouter égaliseur 10 bandes, préréglages, preamp, balance, bypass, courbe de réponse et sauvegarde locale.
 - [ ] [F6, F8, P7, V4, V5] Cadrer les éléments « à voir » avant implémentation ; cadrer aussi les statistiques d'écoute PL de §5.2.
@@ -60,7 +60,7 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [ ] [P1–P6, §8] Ajouter les tests backend des invitations, partages, droits, révocations immédiates et suppressions d'amitié.
 - [ ] [S2–S7, §8] Ajouter les tests backend d'Atlas Search, indexation via vue publique, suggestions, recherche personnelle et repli MongoDB simulé.
 - [x] [PL1–PL5, §8] Ajouter les tests backend des playlists, doublons et pistes devenues indisponibles.
-- [ ] [U6–U10, F4–F10, P1–P6, §8] Ajouter les tests Angular des services, validations, formulaires, confirmations et composants concernés.
+- [ ] [U6–U10, F4–F10, P1–P6, §8] Ajouter les tests Angular des services, validations, formulaires, confirmations et composants concernés. (U10, PL faits)
 - [ ] [S1–S7, §8] Ajouter les tests Angular de suggestions avec debounce, résultats, URL, filtres, mode simplifié et séparation public/personnel.
 - [ ] [L1–L6, E1–E6, §8] Ajouter les tests du lecteur, de la file, des répétitions, de l'égaliseur et des préréglages. (lecteur fait)
 - [ ] [§8] Exécuter les suites backend et frontend, puis le build Angular ; corriger les échecs.

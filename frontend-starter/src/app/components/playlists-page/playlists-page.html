@@ -1,0 +1,73 @@
+<section class="playlists-page">
+  <h1>Mes playlists</h1>
+
+  <form class="card" [formGroup]="form" (ngSubmit)="create()">
+    <h2>Nouvelle playlist</h2>
+    <label>
+      Nom
+      <input formControlName="name" maxlength="60" />
+    </label>
+    @if (form.controls.name.touched && (form.controls.name.errors || !form.controls.name.value.trim())) {
+      <p class="error">Le nom doit contenir de 1 à 60 caractères.</p>
+    }
+
+    <label>
+      Description (facultatif, {{ form.controls.description.value.length }}/500)
+      <textarea formControlName="description" rows="2"></textarea>
+    </label>
+    @if (form.controls.description.errors?.['maxlength']) {
+      <p class="error">La description ne doit pas dépasser 500 caractères.</p>
+    }
+
+    <label>
+      Visibilité
+      <select formControlName="visibility">
+        <option value="private">Privée</option>
+        <option value="public">Publique (visible sur mon profil)</option>
+      </select>
+    </label>
+
+    <button type="submit" [disabled]="creating()">
+      @if (creating()) { Création… } @else { Créer la playlist }
+    </button>
+    @if (createError()) {
+      <p class="error">{{ createError() }}</p>
+    }
+  </form>
+
+  <section class="card">
+    @if (loading()) {
+      <p>Chargement…</p>
+    }
+    @if (error()) {
+      <p class="error">{{ error() }}</p>
+    }
+
+    <ul class="list">
+      @for (playlist of items(); track playlist.id) {
+        <li>
+          <a [routerLink]="['/playlists', playlist.id]">{{ playlist.name }}</a>
+          <small>
+            {{ playlist.trackCount }} morceau(x) ·
+            {{ playlist.visibility === 'public' ? 'Publique' : 'Privée' }}
+          </small>
+          @if (playlist.description) {
+            <p>{{ playlist.description }}</p>
+          }
+        </li>
+      } @empty {
+        @if (!loading()) {
+          <li>Aucune playlist pour le moment.</li>
+        }
+      }
+    </ul>
+
+    @if (pages() > 1) {
+      <div class="pager">
+        <button type="button" (click)="load(page() - 1)" [disabled]="page() <= 1 || loading()">Préc.</button>
+        <span>Page {{ page() }} / {{ pages() }}</span>
+        <button type="button" (click)="load(page() + 1)" [disabled]="page() >= pages() || loading()">Suiv.</button>
+      </div>
+    }
+  </section>
+</section>

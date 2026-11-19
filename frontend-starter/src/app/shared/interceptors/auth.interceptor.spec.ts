@@ -110,4 +110,20 @@ describe('authInterceptor', () => {
     expect(snackBar.open).toHaveBeenCalledTimes(1);
     expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
   });
+
+  it('ne déconnecte pas si le mot de passe de suppression du compte est refusé (U10)', () => {
+    authService.token.set('fake-token-abc');
+    let status = 0;
+
+    http.delete('/api/users/me', { body: { password: 'faux' } }).subscribe({
+      error: (error: { status: number }) => (status = error.status),
+    });
+    httpTesting.expectOne('/api/users/me')
+      .flush({ message: 'Mot de passe incorrect' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(status).toBe(401);
+    expect(authService.token()).toBe('fake-token-abc');
+    expect(snackBar.open).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
 });

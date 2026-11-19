@@ -56,6 +56,16 @@ describe('UserService', () => {
     expect(name).toBe('Alice');
   });
 
+  it('deleteAccount() envoie DELETE /api/users/me avec le mot de passe', () => {
+    service.deleteAccount('mon-mot-de-passe').subscribe();
+
+    const req = httpTesting.expectOne('/api/users/me');
+    expect(req.request.method).toBe('DELETE');
+    expect(req.request.body).toEqual({ password: 'mon-mot-de-passe' });
+
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('avatar() lit GET /api/users/:id/avatar en blob', () => {
     service.avatar('user-1').subscribe();
 

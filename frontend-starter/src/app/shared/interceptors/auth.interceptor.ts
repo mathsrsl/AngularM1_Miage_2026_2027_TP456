@@ -34,7 +34,14 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       // same time, the first one calls logout(), which sets the token to null:
       // the following ones see no token and do nothing. The pop-up and the
       // redirection therefore happen only once.
-      if (error.status === 401 && auth.token() && !isIncorrectCurrentPassword) {
+      // U10 : un mot de passe faux pour supprimer le compte renvoie aussi 401, la session reste valide.
+      const isIncorrectAccountPassword =
+        request.url === '/api/users/me' &&
+        request.method === 'DELETE' &&
+        error.status === 401 &&
+        error.error?.message === 'Mot de passe incorrect';
+
+      if (error.status === 401 && auth.token() && !isIncorrectCurrentPassword && !isIncorrectAccountPassword) {
         console.warn('[authInterceptor] Session expirée, retour à /login');
         auth.logout();
         snackBar.open('Session expirée', 'OK', { duration: 5000 });

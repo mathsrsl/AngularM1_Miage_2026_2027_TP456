@@ -74,6 +74,8 @@ export function isSameTrackList(current, proposed) {
  * Morceaux d'une playlist dans l'ordre (PL4). `readableTracks` ne contient que les
  * pistes que la personne qui regarde peut lire : les autres (supprimées, partage
  * arrêté, privées) sont « indisponibles » et leur titre n'est pas révélé.
+ * `trackId` est toujours renvoyé : il sert à envoyer le nouvel ordre (PUT /order)
+ * et ne donne aucun accès au morceau.
  */
 export function buildPlaylistItems(trackIds, readableTracks) {
   return trackIds.map((trackId, position) => {
@@ -81,6 +83,7 @@ export function buildPlaylistItems(trackIds, readableTracks) {
     return {
       position,
       available: Boolean(track),
+      trackId: String(trackId),
       track: track ? track.toPublic() : null,
     };
   });

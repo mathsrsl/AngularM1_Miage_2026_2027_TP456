@@ -9,6 +9,8 @@ import { PublicProfilePageComponent } from './components/public-profile-page/pub
 import { FriendsPageComponent } from './components/friends-page/friends-page';
 import { SharedTracksPageComponent } from './components/shared-tracks-page/shared-tracks-page';
 import { SearchPageComponent } from './components/search-page/search-page';
+import { PlaylistsPageComponent } from './components/playlists-page/playlists-page';
+import { PlaylistDetailPageComponent } from './components/playlist-detail-page/playlist-detail-page';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'tracks' },
@@ -21,5 +23,7 @@ export const routes: Routes = [
   { path: 'users/:id', component: PublicProfilePageComponent, canActivate: [authGuard] },
   { path: 'friends', component: FriendsPageComponent, canActivate: [authGuard] },
   { path: 'shared', component: SharedTracksPageComponent, canActivate: [authGuard] },
+  { path: 'playlists', component: PlaylistsPageComponent, canActivate: [authGuard] },
+  { path: 'playlists/:id', component: PlaylistDetailPageComponent, canActivate: [authGuard] },
   { path: '**', redirectTo: 'tracks' },
 ];

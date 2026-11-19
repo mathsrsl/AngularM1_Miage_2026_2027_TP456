@@ -187,6 +187,8 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 15v5h14v-5"/></svg>
                 }
               </button>
+              <!-- PL2 : ajout de la piste à une de mes playlists. -->
+              <app-add-to-playlist [track]="track" />
               <button type="button" class="btn-delete" (click)="askDelete(track)"
                 [disabled]="deletingId() === track.id"
                 [attr.aria-label]="'Supprimer ' + track.title">

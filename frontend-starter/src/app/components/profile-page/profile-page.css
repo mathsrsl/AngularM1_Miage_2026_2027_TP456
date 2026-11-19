@@ -28,3 +28,7 @@
 }
 
 .bio { white-space: pre-line; }
+
+/* U10 : zone de suppression du compte. */
+.warning { color: #a33; }
+.danger { background: #a33; }

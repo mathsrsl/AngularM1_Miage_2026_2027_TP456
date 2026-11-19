@@ -454,4 +454,51 @@ describe('PlayerService', () => {
     const fromBroken = TestBed.runInInjectionContext(() => new PlayerService());
     expect(fromBroken.volume()).toBe(1);
   });
+
+  // ----- Phase 5 : PL4 (lecture d'une playlist, morceaux indisponibles sautés) -----
+
+  it('playList() remplace la file et lit la playlist dans l\'ordre', () => {
+    player.addToQueue(track('x'));
+    player.playList([track('a'), track('b'), track('c')]);
+
+    expect(flushCurrent()).toBe('a');
+    expect(player.queue().map((item) => item.id)).toEqual(['a', 'b', 'c']);
+    expect(player.shuffle()).toBe(false);
+  });
+
+  it('playList(…, true) active l\'aléatoire et joue chaque morceau une fois', () => {
+    player.playList([track('a'), track('b'), track('c')], true);
+
+    const played = [flushCurrent()];
+    player.next();
+    played.push(flushCurrent());
+    player.next();
+    played.push(flushCurrent());
+
+    expect(player.shuffle()).toBe(true);
+    expect([...played].sort()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('un morceau devenu indisponible (404) est sauté', () => {
+    player.playList([track('a'), track('b')]);
+
+    httpTesting.expectOne('/api/tracks/a/audio')
+      .flush(new Blob(['Piste inconnue']), { status: 404, statusText: 'Not Found' });
+
+    expect(flushCurrent()).toBe('b');
+    expect(player.playing()).toBe(true);
+  });
+
+  it('si tous les morceaux sont indisponibles, la lecture s\'arrête sans boucler', () => {
+    player.cycleRepeat(); // 'all' : sans garde-fou, la file bouclerait
+    player.playList([track('a'), track('b')]);
+    const notFound = { status: 404, statusText: 'Not Found' };
+
+    httpTesting.expectOne('/api/tracks/a/audio').flush(new Blob([]), notFound);
+    httpTesting.expectOne('/api/tracks/b/audio').flush(new Blob([]), notFound);
+
+    // afterEach vérifie qu'aucune autre requête audio n'a été envoyée.
+    expect(player.playing()).toBe(false);
+    expect(player.error()).toBe('Impossible de charger ce morceau.');
+  });
 });

@@ -48,7 +48,7 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 
 `PublicUser` contient uniquement `id`, `name` et `hasAvatar` (l'avatar se lit via `GET /users/:id/avatar`) : l'e-mail et la biographie ne sont jamais exposés aux autres utilisateurs.
 
-`PlaylistSummary` contient `id`, `ownerId` (identifiant texte), `name`, `description`, `visibility`, `trackCount`, `createdAt` et `updatedAt`. `PlaylistDetail` ajoute `owner` (un `PublicUser`) et `tracks`, une liste ordonnée de `{position, available, track}` : `available` vaut `false` et `track` vaut `null` lorsque le morceau a été supprimé, que son partage a été arrêté ou que la personne qui consulte ne peut pas le lire ; le titre d'un morceau indisponible n'est jamais exposé.
+`PlaylistSummary` contient `id`, `ownerId` (identifiant texte), `name`, `description`, `visibility`, `trackCount`, `createdAt` et `updatedAt`. `PlaylistDetail` ajoute `owner` (un `PublicUser`) et `tracks`, une liste ordonnée de `{position, available, trackId, track}` : `trackId` est toujours renvoyé (il sert à envoyer le nouvel ordre à `PUT /playlists/:id/order` et ne donne aucun accès au morceau) ; `available` vaut `false` et `track` vaut `null` lorsque le morceau a été supprimé, que son partage a été arrêté ou que la personne qui consulte ne peut pas le lire ; le titre d'un morceau indisponible n'est jamais exposé.
 
 `RecentTrack` contient `track` (une `Track`, dont `ownerId` reste un identifiant texte) et `owner` (un `PublicUser` : `id`, `name`, `hasAvatar` uniquement).
 

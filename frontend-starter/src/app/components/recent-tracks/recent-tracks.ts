@@ -3,11 +3,12 @@ import { RouterLink } from '@angular/router';
 import { RecentTrack } from '../../shared/models/recent-track.model';
 import { TrackService } from '../../shared/services/track.service';
 import { PlayerService } from '../../shared/services/player.service';
+import { AddToPlaylistComponent } from '../add-to-playlist/add-to-playlist';
 
 /** Liste « Fichiers publics récemment ajoutés » (F10). */
 @Component({
   selector: 'app-recent-tracks',
-  imports: [RouterLink],
+  imports: [RouterLink, AddToPlaylistComponent],
   templateUrl: './recent-tracks.html',
   styleUrl: './recent-tracks.css',
 })

@@ -148,6 +148,8 @@ test("buildPlaylistItems : morceau supprimé ou inaccessible indisponible, sans 
   assert.deepEqual(items.map((item) => item.position), [0, 1, 2]);
   assert.equal(items[0].track.title, "Blues");
   assert.equal(items[1].track, null);
+  // L'identifiant reste connu pour pouvoir réordonner, même quand le morceau est indisponible.
+  assert.deepEqual(items.map((item) => item.trackId), [readable.id, String(missingId), readable.id]);
 });
 
 test("playlistOwner : id, nom et avatar uniquement", () => {

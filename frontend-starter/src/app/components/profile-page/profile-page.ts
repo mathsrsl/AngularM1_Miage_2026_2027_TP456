@@ -2,19 +2,67 @@ import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../shared/services/auth.service';
 import { UserService } from '../../shared/services/user.service';
+import { Router } from '@angular/router';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog';
 
 // Mêmes règles que le serveur : le serveur revalide de toute façon.
 const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const AVATAR_MAX_SIZE = 2 * 1024 * 1024;
 
 @Component({
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ConfirmDialogComponent],
   templateUrl: './profile-page.html',
   styleUrl: './profile-page.css',
 })
 export class ProfilePageComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   private readonly users = inject(UserService);
+  private readonly router = inject(Router);
+  private readonly snackBar = inject(MatSnackBar);
+
+  // U10 : suppression du compte, confirmée par le mot de passe puis par une modale.
+  readonly deleteForm = new FormGroup({
+    password: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+  });
+  readonly deleteConfirm = signal(false);
+  readonly deleting = signal(false);
+  readonly deleteError = signal('');
+
+  /** Ouvre la modale seulement si le mot de passe a été saisi. */
+  askDeleteAccount(): void {
+    if (this.deleteForm.invalid) {
+      this.deleteForm.markAllAsTouched();
+      return;
+    }
+    this.deleteError.set('');
+    this.deleteConfirm.set(true);
+  }
+
+  /** Après confirmation : suppression, déconnexion et retour à l'écran de connexion. */
+  confirmDeleteAccount(): void {
+    this.deleteConfirm.set(false);
+    this.deleting.set(true);
+    this.users.deleteAccount(this.deleteForm.getRawValue().password).subscribe({
+      next: () => {
+        console.debug('[ProfilePage] Compte supprimé');
+        this.deleting.set(false);
+        this.auth.logout();
+        this.snackBar.open('Compte supprimé.', 'OK', { duration: 5000 });
+        void this.router.navigateByUrl('/login');
+      },
+      error: (error) => {
+        console.error('[ProfilePage] Suppression du compte impossible', error);
+        this.deleting.set(false);
+        this.deleteForm.reset();
+        this.deleteError.set(
+          error.status === 401 && error.error?.message === 'Mot de passe incorrect'
+            ? 'Mot de passe incorrect.'
+            : 'Impossible de supprimer le compte.',
+        );
+      },
+    });
+  }
 
   readonly loading = signal(false);
   readonly saving = signal(false);

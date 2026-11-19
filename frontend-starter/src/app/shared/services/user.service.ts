@@ -17,6 +17,11 @@ export class UserService {
     });
   }
 
+  /** U10 : supprime le compte connecté après confirmation du mot de passe. */
+  deleteAccount(password: string) {
+    return this.http.delete<void>('/api/users/me', { body: { password } });
+  }
+
   /** Lit le profil public d'un utilisateur et ses pistes publiques (U8). */
   publicProfile(userId: string) {
     return this.http.get<PublicProfile>(`/api/users/${userId}`);

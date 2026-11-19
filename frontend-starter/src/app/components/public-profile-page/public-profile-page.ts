@@ -1,26 +1,37 @@
 import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PublicProfile } from '../../shared/models/public-profile.model';
+import { PlaylistSummary } from '../../shared/models/playlist.model';
 import { UserService } from '../../shared/services/user.service';
+import { PlaylistService } from '../../shared/services/playlist.service';
+import { AddToPlaylistComponent } from '../add-to-playlist/add-to-playlist';
 
-/** Profil public d'un utilisateur (U8) : nom, avatar et pistes publiques. */
+/** Profil public d'un utilisateur (U8) : nom, avatar, pistes publiques et playlists publiques (PL5). */
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, AddToPlaylistComponent],
   templateUrl: './public-profile-page.html',
   styleUrl: './public-profile-page.css',
 })
 export class PublicProfilePageComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly users = inject(UserService);
+  private readonly playlists = inject(PlaylistService);
 
   readonly profile = signal<PublicProfile | null>(null);
   readonly avatarUrl = signal<string | null>(null);
   readonly loading = signal(false);
   readonly error = signal('');
+  readonly publicPlaylists = signal<PlaylistSummary[]>([]);
 
   ngOnInit(): void {
     const userId = this.route.snapshot.paramMap.get('id') ?? '';
     this.loading.set(true);
+
+    // PL5 : une playlist publique est visible sur le profil de son auteur.
+    this.playlists.publicOf(userId).subscribe({
+      next: (response) => this.publicPlaylists.set(response.items),
+      error: (error) => console.error('[PublicProfilePage] Playlists publiques impossibles à lire', error),
+    });
 
     this.users.publicProfile(userId).subscribe({
       next: (profile) => {

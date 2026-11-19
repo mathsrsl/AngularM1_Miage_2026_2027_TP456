@@ -41,6 +41,8 @@
               [attr.aria-label]="'Lire ' + item.track.title + ' à la suite'" title="Lire à la suite">⤵</button>
             <button type="button" class="secondary" (click)="player.addToQueue(item.track)"
               [attr.aria-label]="'Ajouter ' + item.track.title + ' en fin de file'" title="Ajouter en fin de file">＋</button>
+            <!-- PL2 : une piste publique peut être ajoutée à mes playlists. -->
+            <app-add-to-playlist [track]="item.track" />
           </div>
         </li>
       } @empty {

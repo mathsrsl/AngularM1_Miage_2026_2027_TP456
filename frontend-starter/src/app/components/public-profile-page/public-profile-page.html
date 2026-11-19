@@ -30,6 +30,8 @@
             @if (track.duration !== null) {
               <span class="duration">{{ formatDuration(track.duration) }}</span>
             }
+            <!-- PL2 : une piste publique peut être ajoutée à mes playlists. -->
+            <app-add-to-playlist [track]="track" />
             @if (track.description) {
               <p>{{ track.description }}</p>
             }
@@ -44,5 +46,17 @@
         }
       </ul>
     }
+
+    <h2>Playlists publiques</h2>
+    <ul class="tracks">
+      @for (playlist of publicPlaylists(); track playlist.id) {
+        <li>
+          <a [routerLink]="['/playlists', playlist.id]">{{ playlist.name }}</a>
+          <span class="duration">{{ playlist.trackCount }} morceau(x)</span>
+        </li>
+      } @empty {
+        <li>Aucune playlist publique.</li>
+      }
+    </ul>
   }
 </section>

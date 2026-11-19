@@ -14,6 +14,7 @@ import { trackTagsValidator } from '../../shared/validators/track-upload.validat
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog';
 import { RecentTracksComponent } from '../recent-tracks/recent-tracks';
 import { PlayerService } from '../../shared/services/player.service';
+import { AddToPlaylistComponent } from '../add-to-playlist/add-to-playlist';
 
 const AUDIO_TYPES = new Set([
   'audio/mpeg',
@@ -28,7 +29,7 @@ const AUDIO_MAX_SIZE = 25 * 1024 * 1024;
 const COVER_MAX_SIZE = 2 * 1024 * 1024;
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, ConfirmDialogComponent, RecentTracksComponent],
+  imports: [ReactiveFormsModule, RouterLink, ConfirmDialogComponent, RecentTracksComponent, AddToPlaylistComponent],
   templateUrl: './tracks-page.html',
   styleUrl: './tracks-page.css',
 })
