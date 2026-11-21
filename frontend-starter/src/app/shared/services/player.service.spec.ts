@@ -6,6 +6,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { fisherYates, PlayerService, ShortcutEvent } from './player.service';
 import { AuthService } from './auth.service';
+import { AudioGraphService } from './audio-graph.service';
 import { Track } from '../models/track.model';
 
 /**
@@ -87,7 +88,10 @@ describe('PlayerService', () => {
     httpTesting.expectOne(`/api/tracks/${id}/audio`).flush(new Blob(['son']));
   }
 
+  const fakeGraph = { attach: vi.fn() };
+
   beforeEach(() => {
+    fakeGraph.attach.mockClear();
     vi.stubGlobal('Audio', FakeAudio);
     FakeAudio.last = null;
     localStorage.clear();
@@ -96,6 +100,8 @@ describe('PlayerService', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: DOCUMENT, useValue: fakeDocument },
+        // Le vrai graphe a besoin de Web Audio : on vérifie seulement le branchement.
+        { provide: AudioGraphService, useValue: fakeGraph },
       ],
     });
     auth = TestBed.inject(AuthService);
@@ -500,5 +506,23 @@ describe('PlayerService', () => {
     // afterEach vérifie qu'aucune autre requête audio n'a été envoyée.
     expect(player.playing()).toBe(false);
     expect(player.error()).toBe('Impossible de charger ce morceau.');
+  });
+
+  // ----- Phase 6 : branchement sur le graphe Web Audio (§6) -----
+
+  it('l\'unique élément audio est branché une seule fois sur le graphe, et le morceau est exposé', () => {
+    player.addToQueue(track('a'));
+    player.addToQueue(track('b'));
+    player.playAt(0);
+    flushAudio('a');
+    player.next();
+    flushAudio('b');
+
+    expect(fakeGraph.attach).toHaveBeenCalledTimes(1);
+    expect(fakeGraph.attach).toHaveBeenCalledWith(FakeAudio.last);
+    expect(player.currentBlob()).toBeInstanceOf(Blob);
+
+    player.clear();
+    expect(player.currentBlob()).toBeNull();
   });
 });

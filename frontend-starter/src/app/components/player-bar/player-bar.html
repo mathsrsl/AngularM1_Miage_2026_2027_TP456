@@ -4,6 +4,12 @@
 
   <section class="player-bar" aria-label="Lecteur audio"
     title="Raccourcis : Espace lecture/pause, ← → ±5 s, N suivant, P précédent">
+    <!-- V1–V3 : le panneau est détruit quand il est fermé, ce qui arrête aussi l'animation. -->
+    @if (visualizerOpen()) {
+      <div class="panel" aria-label="Visualiseur audio">
+        <app-audio-visualizer />
+      </div>
+    }
     @if (queueOpen()) {
       <div class="queue" aria-label="File d'attente">
         <h2>File d'attente</h2>
@@ -62,6 +68,10 @@
           [value]="player.volume()" (input)="onVolume($event)" />
       </div>
 
+      <button type="button" class="queue-toggle" (click)="visualizerOpen.set(!visualizerOpen())"
+        [attr.aria-expanded]="visualizerOpen()">
+        Visualiseur
+      </button>
       <button type="button" class="queue-toggle" (click)="queueOpen.set(!queueOpen())"
         [attr.aria-expanded]="queueOpen()">
         File d'attente ({{ player.queue().length }})

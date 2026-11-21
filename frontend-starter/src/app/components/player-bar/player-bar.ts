@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { PlayerService, RepeatMode } from '../../shared/services/player.service';
+import { AudioVisualizerComponent } from '../audio-visualizer/audio-visualizer';
 
 /** Libellés du bouton de répétition (L5). */
 const REPEAT_LABELS: Record<RepeatMode, string> = {
@@ -12,7 +13,7 @@ const REPEAT_LABELS: Record<RepeatMode, string> = {
 /** Lecteur fixe en bas de l'écran (L1, L2), file d'attente (L3), modes (L4, L5) et raccourcis (L6). */
 @Component({
   selector: 'app-player-bar',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle],
+  imports: [CdkDropList, CdkDrag, CdkDragHandle, AudioVisualizerComponent],
   templateUrl: './player-bar.html',
   styleUrl: './player-bar.css',
   host: {
@@ -23,6 +24,7 @@ const REPEAT_LABELS: Record<RepeatMode, string> = {
 export class PlayerBarComponent {
   readonly player = inject(PlayerService);
   readonly queueOpen = signal(false);
+  readonly visualizerOpen = signal(false);
 
   repeatLabel(): string {
     return REPEAT_LABELS[this.player.repeat()];

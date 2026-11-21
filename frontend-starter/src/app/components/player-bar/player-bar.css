@@ -58,6 +58,12 @@
   background: #276c57;
 }
 
+/* V1–V3 : panneau du visualiseur, au-dessus des commandes. */
+.panel {
+  padding: 0.8rem 5vw;
+  border-bottom: 1px solid #276c57;
+}
+
 .queue {
   max-height: 40vh;
   overflow-y: auto;

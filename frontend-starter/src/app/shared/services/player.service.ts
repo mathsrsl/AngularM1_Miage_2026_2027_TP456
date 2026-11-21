@@ -2,6 +2,7 @@ import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { Track } from '../models/track.model';
 import { AuthService } from './auth.service';
 import { TrackService } from './track.service';
+import { AudioGraphService } from './audio-graph.service';
 
 /** L5 : aucune répétition, toute la liste, ou le morceau en cours. */
 export type RepeatMode = 'off' | 'all' | 'one';
@@ -41,6 +42,8 @@ export function fisherYates<T>(items: readonly T[], random: () => number = Math.
 export class PlayerService {
   private readonly tracks = inject(TrackService);
   private readonly auth = inject(AuthService);
+  /** §6 : graphe Web Audio partagé, sur lequel l'élément audio est branché. */
+  private readonly graph = inject(AudioGraphService);
 
   /** Élément audio unique, créé au premier besoin. */
   private audio: HTMLAudioElement | null = null;
@@ -71,6 +74,8 @@ export class PlayerService {
   readonly shuffle = signal(false);
   readonly repeat = signal<RepeatMode>('off');
   readonly error = signal('');
+  /** V1 : fichier du morceau chargé, pour calculer sa forme d'onde sans le retélécharger. */
+  readonly currentBlob = signal<Blob | null>(null);
 
   /** Morceau en cours, ou null si la file est vide. */
   readonly current = computed<Track | null>(() => this.queue()[this.index()] ?? null);
@@ -480,6 +485,7 @@ export class PlayerService {
         this.objectUrl = URL.createObjectURL(blob);
         audio.src = this.objectUrl;
         this.loadedTrackId = track.id;
+        this.currentBlob.set(blob);
         void audio.play().catch((error: unknown) => {
           console.error('[PlayerService] Lecture impossible', error);
           this.error.set('Impossible de lire ce morceau.');
@@ -526,6 +532,7 @@ export class PlayerService {
     }
     this.releaseObjectUrl();
     this.loadedTrackId = null;
+    this.currentBlob.set(null);
     this.playing.set(false);
     this.currentTime.set(0);
     this.duration.set(0);
@@ -550,6 +557,8 @@ export class PlayerService {
     });
     audio.addEventListener('ended', () => this.onEnded());
     this.audio = audio;
+    // §6 : le même élément alimente le graphe audio (visualisations, puis égaliseur).
+    this.graph.attach(audio);
     return audio;
   }
 }
