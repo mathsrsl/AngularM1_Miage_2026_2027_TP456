@@ -54,6 +54,13 @@ Le contrat HTTP ne dépend pas du choix de persistance : le backend fourni utili
 
 `Page<Track>` contient `items`, `page`, `limit`, `total` et `pages`. Formats acceptés : MP3, WAV, OGG et M4A, 25 Mo maximum.
 
+Les métadonnées de partage sont dans MongoDB, mais le fichier audio reste dans
+`backend/data/uploads/` sur l'instance qui l'a reçu. En développement avec
+plusieurs backends distincts, le destinataire peut donc voir le partage sans
+avoir accès aux octets ; si le fichier manque localement, les routes audio et
+téléchargement répondent `404` avec un message générique. Le partage de fichiers
+entre plusieurs instances nécessite un stockage partagé et persistant.
+
 Pour la recherche, `SearchPage<T>` contient ces champs et `mode` (`atlas`,
 `simplified`, `recent` ou `personal`). `TrackHit` contient `track`, `author`,
 `score` et `highlight`, une map des champs trouvés vers des segments `{value,

@@ -130,7 +130,7 @@ export class SharedTracksPageComponent implements OnDestroy {
         this.downloadingId.set(null);
       },
       error: (err) => {
-        console.error('[SharedTracksPage] Téléchargement impossible', err);
+        console.error('[SharedTracksPage] Téléchargement impossible', track.id, err.status);
         this.downloadingId.set(null);
         this.snackBar.open(
           err.status === 404 ? 'Le partage a été arrêté ou le fichier est introuvable.' : 'Téléchargement impossible.',

@@ -109,6 +109,12 @@ envoyé par le client après la lecture des métadonnées dans le navigateur.
   Dans tous les autres cas, la réponse est `404`.
 - Le téléchargement renvoie `Content-Disposition: attachment` avec le nom
   d'origine du fichier.
+- Dans le prototype, les octets restent sur le disque de l'instance backend qui
+  a reçu l'upload ; MongoDB ne partage que les métadonnées et les droits. Deux
+  développeurs connectés à des instances différentes peuvent donc voir le
+  partage sans pouvoir lire le fichier si celui-ci est absent de leur stockage
+  local. L'API renvoie alors un `404` générique sans divulguer de chemin. Le
+  partage entre instances déployées nécessitera un stockage commun et persistant.
 - La lecture accepte les requêtes HTTP `Range` (réponse `206`), ce qui permet
   de se déplacer dans le morceau.
 - Si l'écriture en base échoue après l'écriture sur disque, le fichier
