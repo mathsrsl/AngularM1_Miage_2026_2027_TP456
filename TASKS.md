@@ -50,7 +50,7 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [x] [L1–L6] Implémenter `PlayerService` à signals : lecteur persistant, file réordonnable, shuffle sans répétition, répétitions, raccourcis et sauvegarde locale.
 - [x] [PL1–PL5] Ajouter gestion et lecture des playlists, leur ordre et visibilité, et pistes indisponibles.
 - [x] [V1–V3] Construire le graphe Web Audio partagé, les visualisations waveform/spectre/oscilloscope, pause en arrière-plan et respect de `prefers-reduced-motion`.
-- [ ] [E1–E6] Ajouter égaliseur 10 bandes, préréglages, preamp, balance, bypass, courbe de réponse et sauvegarde locale.
+- [x] [E1–E6] Ajouter égaliseur 10 bandes, préréglages, preamp, balance, bypass, courbe de réponse et sauvegarde locale.
 - [ ] [F6, F8, P7, V4, V5] Cadrer les éléments « à voir » avant implémentation ; cadrer aussi les statistiques d'écoute PL de §5.2.
 
 ## Tests et finitions
@@ -62,7 +62,7 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 - [x] [PL1–PL5, §8] Ajouter les tests backend des playlists, doublons et pistes devenues indisponibles.
 - [ ] [U6–U10, F4–F10, P1–P6, §8] Ajouter les tests Angular des services, validations, formulaires, confirmations et composants concernés. (U10, PL faits)
 - [ ] [S1–S7, §8] Ajouter les tests Angular de suggestions avec debounce, résultats, URL, filtres, mode simplifié et séparation public/personnel.
-- [ ] [L1–L6, E1–E6, §8] Ajouter les tests du lecteur, de la file, des répétitions, de l'égaliseur et des préréglages. (lecteur fait)
+- [x] [L1–L6, E1–E6, §8] Ajouter les tests du lecteur, de la file, des répétitions, de l'égaliseur et des préréglages.
 - [ ] [§8] Exécuter les suites backend et frontend, puis le build Angular ; corriger les échecs.
 - [ ] [§1.4, §2.5, §3.4, §4.6, §8] Vérifier les critères d'acceptation V1.
 - [ ] [Livrables §8] Rédiger `REPORT.md` avec fonctionnalités livrées, choix techniques et résultats observés des tests.

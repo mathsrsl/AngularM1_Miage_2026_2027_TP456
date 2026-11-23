@@ -2,6 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { PlayerService, RepeatMode } from '../../shared/services/player.service';
 import { AudioVisualizerComponent } from '../audio-visualizer/audio-visualizer';
+import { EqualizerPanelComponent } from '../equalizer-panel/equalizer-panel';
+import { EqualizerService } from '../../shared/services/equalizer.service';
 
 /** Libellés du bouton de répétition (L5). */
 const REPEAT_LABELS: Record<RepeatMode, string> = {
@@ -13,7 +15,7 @@ const REPEAT_LABELS: Record<RepeatMode, string> = {
 /** Lecteur fixe en bas de l'écran (L1, L2), file d'attente (L3), modes (L4, L5) et raccourcis (L6). */
 @Component({
   selector: 'app-player-bar',
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, AudioVisualizerComponent],
+  imports: [CdkDropList, CdkDrag, CdkDragHandle, AudioVisualizerComponent, EqualizerPanelComponent],
   templateUrl: './player-bar.html',
   styleUrl: './player-bar.css',
   host: {
@@ -25,6 +27,12 @@ export class PlayerBarComponent {
   readonly player = inject(PlayerService);
   readonly queueOpen = signal(false);
   readonly visualizerOpen = signal(false);
+  readonly equalizerOpen = signal(false);
+  /**
+   * E6 : le service est créé dès l'affichage du lecteur, pour que les réglages
+   * sauvegardés soient appliqués même si le panneau de l'égaliseur n'est jamais ouvert.
+   */
+  private readonly equalizer = inject(EqualizerService);
 
   repeatLabel(): string {
     return REPEAT_LABELS[this.player.repeat()];

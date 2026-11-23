@@ -10,6 +10,12 @@
         <app-audio-visualizer />
       </div>
     }
+    <!-- E1–E6 : égaliseur 10 bandes. -->
+    @if (equalizerOpen()) {
+      <div class="panel" aria-label="Égaliseur">
+        <app-equalizer-panel />
+      </div>
+    }
     @if (queueOpen()) {
       <div class="queue" aria-label="File d'attente">
         <h2>File d'attente</h2>
@@ -71,6 +77,10 @@
       <button type="button" class="queue-toggle" (click)="visualizerOpen.set(!visualizerOpen())"
         [attr.aria-expanded]="visualizerOpen()">
         Visualiseur
+      </button>
+      <button type="button" class="queue-toggle" (click)="equalizerOpen.set(!equalizerOpen())"
+        [attr.aria-expanded]="equalizerOpen()">
+        Égaliseur
       </button>
       <button type="button" class="queue-toggle" (click)="queueOpen.set(!queueOpen())"
         [attr.aria-expanded]="queueOpen()">

@@ -1,0 +1,16 @@
+<div class="track" role="slider" tabindex="0"
+  [attr.aria-label]="label()"
+  [attr.aria-valuemin]="min()"
+  [attr.aria-valuemax]="max()"
+  [attr.aria-valuenow]="value()"
+  [attr.aria-valuetext]="valueText() || value()"
+  [attr.aria-orientation]="vertical() ? 'vertical' : 'horizontal'"
+  [attr.aria-disabled]="disabled()"
+  [title]="label() + ' (double-clic : remise à zéro)'"
+  (keydown)="onKeydown($event)"
+  (dblclick)="onDoubleClick()"
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)">
+  <span class="fill" [style.--percent]="percent()"></span>
+  <span class="thumb" [style.--percent]="percent()"></span>
+</div>
