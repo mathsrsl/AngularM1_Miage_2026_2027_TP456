@@ -4,6 +4,8 @@ Projet réalisé dans le cadre du module **Technologies Web** — **Master 1 MIA
 TP 1 à 3 (socle), puis TP 4 à 6 (évolution V1).
 
 **Binôme** : Mathieu Rossel et Jade Bissessur
+**Vidéo de Démo** : https://canva.link/gnwuvasnmjp2g6q
+
 
 ---
 
