@@ -1,0 +1,23 @@
+<button type="button" class="toggle" (click)="toggle()" [attr.aria-expanded]="open()"
+  [attr.aria-label]="'Ajouter ' + track().title + ' à une playlist'" title="Ajouter à une playlist">
+  ＋♫
+</button>
+
+@if (open()) {
+  <div class="menu" role="menu" [attr.aria-label]="'Playlists pour ' + track().title">
+    @if (loading()) {
+      <p>Chargement…</p>
+    } @else {
+      @for (playlist of items(); track playlist.id) {
+        <button type="button" role="menuitem" [disabled]="saving()" (click)="add(playlist)">
+          {{ playlist.name }} <small>({{ playlist.trackCount }})</small>
+        </button>
+      } @empty {
+        <p>Aucune playlist. <a routerLink="/playlists">Créer une playlist</a></p>
+      }
+    }
+    @if (error()) {
+      <p class="error">{{ error() }}</p>
+    }
+  </div>
+}

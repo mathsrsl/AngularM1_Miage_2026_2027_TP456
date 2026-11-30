@@ -1,0 +1,66 @@
+:host { display: block; margin-top: 1rem; }
+
+.recent-tracks ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.recent-tracks li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid #e1ebe7;
+}
+
+.recent-tracks small {
+  display: block;
+  color: #61756f;
+}
+
+.recent-tracks img,
+.cover-placeholder {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.cover-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  background: #276c57;
+  font-size: 1.4rem;
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.actions button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.actions .secondary {
+  color: #245544;
+  background: #e8f1ed;
+  border: 1px solid #d5e4dc;
+}
+
+.tags span {
+  margin-right: 0.4rem;
+  color: #1d755e;
+}

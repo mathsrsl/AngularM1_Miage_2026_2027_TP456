@@ -1,0 +1,83 @@
+.equalizer {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.toolbar select {
+  padding: 0.35rem;
+  border-radius: 6px;
+}
+
+.toolbar button {
+  padding: 0.4rem 0.8rem;
+  background: #276c57;
+}
+
+.bands {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.bands.bypassed { opacity: 0.6; }
+
+.band {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+}
+
+.value { min-height: 1em; }
+
+figure { margin: 0; }
+
+figcaption {
+  margin-bottom: 0.25rem;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.curve canvas {
+  display: block;
+  width: 100%;
+  height: 80px;
+  background: #0d2b23;
+  border-radius: 8px;
+}
+
+.outputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.output {
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+@media (max-width: 640px) {
+  .outputs { grid-template-columns: 1fr; }
+}

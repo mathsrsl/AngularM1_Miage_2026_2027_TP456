@@ -1,0 +1,27 @@
+<div class="visualizer">
+  @if (!ready()) {
+    <p class="note">Le visualiseur démarre au premier clic sur une commande de lecture.</p>
+  }
+
+  <figure class="waveform">
+    <figcaption>Forme d'onde @if (decoding()) { <small>(calcul…)</small> }</figcaption>
+    <!-- V1 : cliquer sur la forme d'onde pour se déplacer dans le morceau. -->
+    <canvas #waveform (click)="onWaveformClick($event)"
+      role="img" aria-label="Forme d'onde du morceau : cliquer pour se déplacer"></canvas>
+  </figure>
+
+  @if (reducedMotion()) {
+    <p class="note">Animations désactivées (préférence du système) : seule la forme d'onde est affichée.</p>
+  } @else {
+    <div class="live">
+      <figure>
+        <figcaption>Spectre</figcaption>
+        <canvas #spectrum role="img" aria-label="Spectre des fréquences en temps réel"></canvas>
+      </figure>
+      <figure>
+        <figcaption>Oscilloscope</figcaption>
+        <canvas #scope role="img" aria-label="Oscilloscope en temps réel"></canvas>
+      </figure>
+    </div>
+  }
+</div>

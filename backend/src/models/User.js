@@ -17,6 +17,11 @@ const schema = new mongoose.Schema(
     },
     // select:false empêche de renvoyer le hash par défaut dans les requêtes.
     passwordHash: { type: String, required: true, select: false },
+    // Courte biographie facultative (U7).
+    bio: { type: String, trim: true, maxlength: 280, default: "" },
+    // Avatar facultatif : le fichier reste sur le disque, seul son nom est stocké.
+    hasAvatar: { type: Boolean, default: false },
+    avatarStoredName: { type: String, select: false },
   },
   { timestamps: true },
 );
@@ -36,9 +41,10 @@ schema.virtual("password").set(function (value) {
  * original ne doit jamais être écrit dans la base ni dans les logs.
  */
 schema.pre("validate", async function () {
-  if (this.isNew && this._plainPassword) {
+  if (this._plainPassword) {
     console.debug(`[user-model] Hachage du mot de passe pour ${this.email}`);
     this.passwordHash = await bcrypt.hash(this._plainPassword, 10);
+    this._plainPassword = undefined;
   }
 });
 
@@ -54,7 +60,21 @@ schema.methods.toPublic = function () {
     id: this.id,
     name: this.name,
     email: this.email,
+    bio: this.bio,
+    hasAvatar: this.hasAvatar,
     createdAt: this.createdAt,
+  };
+};
+
+/**
+ * Version visible par les autres utilisateurs (profil public U8, recherche U9).
+ * L'e-mail n'est visible que par son propriétaire : il n'est donc pas inclus.
+ */
+schema.methods.toPublicProfile = function () {
+  return {
+    id: this.id,
+    name: this.name,
+    hasAvatar: this.hasAvatar,
   };
 };
 

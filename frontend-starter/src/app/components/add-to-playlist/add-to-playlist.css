@@ -1,0 +1,47 @@
+:host {
+  position: relative;
+  display: inline-block;
+}
+
+.toggle {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: #245544;
+  background: #e8f1ed;
+  border: 1px solid #d5e4dc;
+  border-radius: 50%;
+  font-size: 0.8rem;
+}
+
+.toggle:hover { background: #dcece4; }
+
+.menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 50;
+  display: grid;
+  gap: 0.3rem;
+  min-width: 200px;
+  margin-top: 0.3rem;
+  padding: 0.6rem;
+  background: white;
+  border: 1px solid #d5e4dc;
+  border-radius: 10px;
+  box-shadow: 0 8px 25px #17312a26;
+}
+
+.menu button {
+  padding: 0.45rem 0.6rem;
+  color: #17312a;
+  text-align: left;
+  background: #f3f7f5;
+}
+
+.menu button:hover:not(:disabled) { background: #dcece4; }
+
+.menu p {
+  margin: 0;
+  font-size: 0.9rem;
+}

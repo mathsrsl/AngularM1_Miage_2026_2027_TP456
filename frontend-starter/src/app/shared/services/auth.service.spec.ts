@@ -55,4 +55,43 @@ describe('AuthService', () => {
 
     req.flush(mockResponse);
   });
+
+  it('changePassword() envoie les deux mots de passe à la route protégée', () => {
+    service.changePassword('ancien-123', 'nouveau-123').subscribe((response) => {
+      expect(response).toBeNull();
+    });
+
+    const req = httpTesting.expectOne('/api/users/me/password');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({
+      currentPassword: 'ancien-123',
+      newPassword: 'nouveau-123',
+    });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('profile() charge et mémorise le profil courant', () => {
+    service.profile().subscribe();
+
+    const req = httpTesting.expectOne('/api/users/me');
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      id: 'user-1', name: 'Alice', email: 'alice@example.com', bio: 'Bonjour',
+      hasAvatar: false, createdAt: '2026-01-01',
+    });
+    expect(service.currentUser()?.name).toBe('Alice');
+  });
+
+  it('update() envoie les changements de profil et met à jour currentUser', () => {
+    service.update({ name: 'Alice', bio: 'Nouvelle bio' }).subscribe();
+
+    const req = httpTesting.expectOne('/api/users/me');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ name: 'Alice', bio: 'Nouvelle bio' });
+    req.flush({
+      id: 'user-1', name: 'Alice', email: 'alice@example.com', bio: 'Nouvelle bio',
+      hasAvatar: false, createdAt: '2026-01-01',
+    });
+    expect(service.currentUser()?.bio).toBe('Nouvelle bio');
+  });
 });

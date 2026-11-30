@@ -19,6 +19,7 @@ frontend-starter/fichiers-audio-de-test/
 **/*.ogg
 **/*.mp4
 backend/data/uploads/*
+backend/data/avatars/*
 
 # Logs, environnement et IDE
 **/.env

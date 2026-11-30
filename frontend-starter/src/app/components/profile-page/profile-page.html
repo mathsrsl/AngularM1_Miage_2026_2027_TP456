@@ -6,11 +6,38 @@
   }
 
   @if (auth.currentUser(); as user) {
+    <div class="avatar-block">
+      @if (avatarUrl(); as url) {
+        <img [src]="url" [alt]="'Avatar de ' + user.name" width="96" height="96" />
+      } @else {
+        <div class="avatar-placeholder" aria-hidden="true">{{ user.name.charAt(0) }}</div>
+      }
+
+      <label>
+        Changer d'avatar (PNG, JPEG ou WebP, 2 Mo max.)
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          [disabled]="avatarSaving()"
+          (change)="chooseAvatar($event)"
+        />
+      </label>
+    </div>
+    @if (avatarSaving()) {
+      <p>Envoi de l'avatar…</p>
+    }
+    @if (avatarError()) {
+      <p class="error">{{ avatarError() }}</p>
+    }
+
     <p>
       <b>{{ user.name }}</b><br />
       {{ user.email }}<br />
       Membre depuis {{ user.createdAt.slice(0, 10) }}
     </p>
+    @if (user.bio) {
+      <p class="bio">{{ user.bio }}</p>
+    }
 
     <form [formGroup]="form" (ngSubmit)="save()">
       <label>
@@ -22,13 +49,79 @@
           <p class="error">Le nom ne peut pas être vide.</p>
         }
       }
+
+      <label>
+        Biographie (facultatif, {{ form.controls.bio.value.length }}/280)
+        <textarea formControlName="bio" rows="4"></textarea>
+      </label>
+      @if (form.controls.bio.errors?.['maxlength']) {
+        <p class="error">La biographie ne doit pas dépasser 280 caractères.</p>
+      }
+
       <button type="submit" [disabled]="saving()">
         @if (saving()) { Enregistrement… } @else { Enregistrer }
       </button>
     </form>
 
+    <h2>Changer de mot de passe</h2>
+    <form [formGroup]="passwordForm" (ngSubmit)="changePassword()">
+      <label>
+        Mot de passe actuel
+        <input type="password" formControlName="currentPassword" autocomplete="current-password" />
+      </label>
+      @if (passwordForm.controls.currentPassword.touched && passwordForm.controls.currentPassword.errors?.['required']) {
+        <p class="error">Saisissez votre mot de passe actuel.</p>
+      }
+      <label>
+        Nouveau mot de passe
+        <input type="password" formControlName="newPassword" autocomplete="new-password" />
+      </label>
+      @if (passwordForm.controls.newPassword.touched && passwordForm.controls.newPassword.errors?.['minlength']) {
+        <p class="error">Le nouveau mot de passe doit contenir au moins 8 caractères.</p>
+      }
+      <button type="submit" [disabled]="passwordSaving()">
+        @if (passwordSaving()) { Modification… } @else { Modifier le mot de passe }
+      </button>
+    </form>
+
+    @if (passwordSuccess()) {
+      <p class="success">{{ passwordSuccess() }}</p>
+    }
+    @if (passwordError()) {
+      <p class="error">{{ passwordError() }}</p>
+    }
+
     @if (success()) {
       <p class="success">{{ success() }}</p>
+    }
+
+    <!-- U10 : suppression du compte. -->
+    <h2>Supprimer mon compte</h2>
+    <p class="warning">
+      Cette action est définitive : vos pistes et leurs fichiers, votre avatar, vos playlists,
+      vos partages et vos amitiés seront supprimés.
+    </p>
+    <form [formGroup]="deleteForm" (ngSubmit)="askDeleteAccount()">
+      <label>
+        Mot de passe
+        <input type="password" formControlName="password" autocomplete="current-password" />
+      </label>
+      @if (deleteForm.controls.password.touched && deleteForm.controls.password.errors?.['required']) {
+        <p class="error">Saisissez votre mot de passe pour confirmer.</p>
+      }
+      <button type="submit" class="danger" [disabled]="deleting()">
+        @if (deleting()) { Suppression… } @else { Supprimer mon compte }
+      </button>
+    </form>
+    @if (deleteError()) {
+      <p class="error">{{ deleteError() }}</p>
+    }
+
+    @if (deleteConfirm()) {
+      <app-confirm-dialog title="Supprimer mon compte"
+        message="Supprimer définitivement votre compte et toutes vos données ? Cette action ne peut pas être annulée."
+        confirmLabel="Supprimer mon compte"
+        (confirmed)="confirmDeleteAccount()" (cancelled)="deleteConfirm.set(false)" />
     }
   }
 

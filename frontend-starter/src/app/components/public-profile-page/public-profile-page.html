@@ -1,0 +1,62 @@
+<section class="card">
+  <a routerLink="/users">← Retour à la recherche</a>
+
+  @if (loading()) {
+    <p>Chargement du profil…</p>
+  }
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  @if (profile(); as user) {
+    <div class="header">
+      @if (avatarUrl(); as url) {
+        <img [src]="url" [alt]="'Avatar de ' + user.name" width="96" height="96" />
+      } @else {
+        <div class="avatar-placeholder" aria-hidden="true">{{ user.name.charAt(0) }}</div>
+      }
+      <h1>{{ user.name }}</h1>
+    </div>
+
+    <h2>Pistes publiques</h2>
+    @if (user.tracks.length === 0) {
+      <p>Aucune piste publique.</p>
+    } @else {
+      <ul class="tracks">
+        @for (track of user.tracks; track track.id) {
+          <li>
+            <b>{{ track.title }}</b>
+            @if (track.duration !== null) {
+              <span class="duration">{{ formatDuration(track.duration) }}</span>
+            }
+            <!-- PL2 : une piste publique peut être ajoutée à mes playlists. -->
+            <app-add-to-playlist [track]="track" />
+            @if (track.description) {
+              <p>{{ track.description }}</p>
+            }
+            @if (track.tags.length) {
+              <p class="tags">
+                @for (tag of track.tags; track tag) {
+                  <span>#{{ tag }}</span>
+                }
+              </p>
+            }
+          </li>
+        }
+      </ul>
+    }
+
+    <h2>Playlists publiques</h2>
+    <ul class="tracks">
+      @for (playlist of publicPlaylists(); track playlist.id) {
+        <li>
+          <a [routerLink]="['/playlists', playlist.id]">{{ playlist.name }}</a>
+          <span class="duration">{{ playlist.trackCount }} morceau(x)</span>
+        </li>
+      } @empty {
+        <li>Aucune playlist publique.</li>
+      }
+    </ul>
+  }
+</section>

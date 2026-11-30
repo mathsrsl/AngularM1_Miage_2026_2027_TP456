@@ -3,9 +3,91 @@
     <b>Guitar Practice Cloud</b>
     <small>Le cloud qui manque à votre ampli</small>
   </div>
+  @if (auth.token()) {
+    <form class="global-search" role="search" (submit)="onSearchSubmit($event)">
+      <label class="visually-hidden" for="global-search-input">Rechercher des pistes et des utilisateurs</label>
+      <input
+        id="global-search-input"
+        type="search"
+        [formControl]="searchControl"
+        placeholder="Rechercher une piste ou un utilisateur"
+        autocomplete="off"
+        aria-autocomplete="list"
+        [attr.aria-expanded]="suggestionsReady()"
+        aria-controls="global-search-suggestions"
+        (keydown.escape)="closeSuggestions()"
+      />
+      <button type="submit" aria-label="Lancer la recherche">⌕</button>
+      @if (suggestionsReady()) {
+        <div id="global-search-suggestions" class="suggestions" role="region" aria-label="Résultats de recherche par catégorie">
+          <section aria-labelledby="suggestion-tracks-title">
+            <h2 id="suggestion-tracks-title">Tracks</h2>
+            @if (suggestions().length) {
+              <ul>
+                @for (suggestion of suggestions(); track suggestion.track.id) {
+                  <li><button type="button" (click)="chooseSuggestion(suggestion)">
+                    <strong>{{ suggestion.track.title }}</strong><small>{{ suggestion.author }}</small>
+                  </button></li>
+                }
+              </ul>
+              @if (trackSuggestionTotal() > suggestions().length) {
+                <button class="more-results" type="button" (click)="submitSearch()">+ {{ trackSuggestionTotal() - suggestions().length }} autres — appuyez sur Entrée</button>
+              }
+            } @else if (trackSuggestionsFailed()) {
+              <p class="empty-category">Recherche de tracks indisponible.</p>
+            } @else {
+              <p class="empty-category">Aucun track trouvé.</p>
+            }
+          </section>
+          <section aria-labelledby="suggestion-mine-title">
+            <h2 id="suggestion-mine-title">Mes fichiers</h2>
+            @if (personalSuggestions().length) {
+              <ul>
+                @for (track of personalSuggestions(); track track.id) {
+                  <li><button type="button" (click)="choosePersonalSuggestion(track)">
+                    <strong>{{ track.title }}</strong><small>{{ track.visibility === 'private' ? 'Privé' : 'Public' }}</small>
+                  </button></li>
+                }
+              </ul>
+              @if (personalSuggestionTotal() > personalSuggestions().length) {
+                <button class="more-results" type="button" (click)="showMoreMine()">+ {{ personalSuggestionTotal() - personalSuggestions().length }} autres — appuyez sur Entrée</button>
+              }
+            } @else if (personalSuggestionsFailed()) {
+              <p class="empty-category">Recherche de vos fichiers indisponible.</p>
+            } @else {
+              <p class="empty-category">Aucun fichier trouvé dans vos pistes.</p>
+            }
+          </section>
+          <section aria-labelledby="suggestion-users-title">
+            <h2 id="suggestion-users-title">Utilisateurs</h2>
+            @if (userSuggestions().length) {
+              <ul>
+                @for (user of userSuggestions(); track user.id) {
+                  <li><button type="button" (click)="openUser(user)">
+                    <strong>{{ user.name }}</strong><small>Profil public</small>
+                  </button></li>
+                }
+              </ul>
+              @if (userSuggestionTotal() > userSuggestions().length) {
+                <button class="more-results" type="button" (click)="showMoreUsers()">+ {{ userSuggestionTotal() - userSuggestions().length }} autres — appuyez sur Entrée</button>
+              }
+            } @else if (userSuggestionsFailed()) {
+              <p class="empty-category">Recherche d’utilisateurs indisponible.</p>
+            } @else {
+              <p class="empty-category">Aucun utilisateur trouvé.</p>
+            }
+          </section>
+        </div>
+      }
+    </form>
+  }
   <nav aria-label="Navigation principale">
     @if (auth.token()) {
       <a routerLink="/tracks">Backing tracks</a>
+      <a routerLink="/shared">Partagés avec moi</a>
+      <a routerLink="/friends">Amis</a>
+      <a routerLink="/users">Utilisateurs</a>
+      <a routerLink="/playlists">Playlists</a>
       <a routerLink="/profile">Profil</a>
       <button type="button" (click)="logout()">Déconnexion</button>
     } @else {
@@ -18,3 +100,8 @@
 <main>
   <router-outlet />
 </main>
+
+<!-- L1 : lecteur global, la lecture continue quand on change de page. -->
+@if (auth.token()) {
+  <app-player-bar />
+}

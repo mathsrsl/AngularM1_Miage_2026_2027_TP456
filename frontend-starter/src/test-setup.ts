@@ -25,6 +25,16 @@ if (typeof document === 'undefined') {
   (globalThis as any).window = globalThis;
 }
 
+// Some Angular Material utilities detect browser event options during import.
+// The component tests use the lightweight fake window above, so provide the two
+// window methods that this feature check calls.
+if (typeof (globalThis as any).addEventListener !== 'function') {
+  (globalThis as any).addEventListener = () => {};
+}
+if (typeof (globalThis as any).removeEventListener !== 'function') {
+  (globalThis as any).removeEventListener = () => {};
+}
+
 class LocalStorageMock {
   private store: Record<string, string> = {};
   getItem(key: string): string | null {

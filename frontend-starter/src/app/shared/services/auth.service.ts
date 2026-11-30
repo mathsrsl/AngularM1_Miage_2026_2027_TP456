@@ -49,10 +49,18 @@ export class AuthService {
       .pipe(tap((user) => this.currentUser.set(user)));
   }
 
-  update(name: string) {
+  /** Modifie le nom et/ou la biographie de l'utilisateur connecté. */
+  update(changes: { name?: string; bio?: string }) {
     return this.http
-      .put<User>('/api/users/me', { name })
+      .put<User>('/api/users/me', changes)
       .pipe(tap((user) => this.currentUser.set(user)));
+  }
+
+  changePassword(currentPassword: string, newPassword: string) {
+    return this.http.put<void>('/api/users/me/password', {
+      currentPassword,
+      newPassword,
+    });
   }
 
   logout(): void {

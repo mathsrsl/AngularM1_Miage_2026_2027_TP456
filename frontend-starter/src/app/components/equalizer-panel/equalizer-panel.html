@@ -1,0 +1,68 @@
+<div class="equalizer">
+  <div class="toolbar">
+    <!-- E4 : activer ou désactiver l'égaliseur (bypass). -->
+    <label class="switch">
+      <input type="checkbox" [checked]="eq.enabled()" (change)="eq.toggleEnabled()" />
+      Égaliseur activé
+    </label>
+
+    <!-- E2 : préréglages. -->
+    <label>
+      Préréglage
+      <select [value]="eq.preset()" (change)="onPresetChange($event)">
+        @for (name of presets; track name) {
+          <option [value]="name">{{ name }}</option>
+        }
+        @if (eq.preset() === 'Personnalisé') {
+          <option value="Personnalisé" disabled>Personnalisé</option>
+        }
+      </select>
+    </label>
+
+    <!-- E4 : réinitialisation. -->
+    <button type="button" (click)="eq.reset()">Réinitialiser</button>
+  </div>
+
+  <!-- E1 : 10 bandes, de −12 à +12 dB, utilisables au clavier (±1 dB). -->
+  <div class="bands" [class.bypassed]="!eq.enabled()">
+    @for (frequency of bands; track frequency; let i = $index) {
+      <div class="band">
+        <small class="value">{{ dbText(eq.gains()[i]) }}</small>
+        <app-eq-slider
+          [label]="'Bande ' + bandLabel(frequency) + 'Hz'"
+          [value]="eq.gains()[i]"
+          (valueChange)="eq.setBand(i, $event)"
+          [valueText]="dbText(eq.gains()[i])"
+          [disabled]="!eq.enabled()" />
+        <small>{{ bandLabel(frequency) }}Hz</small>
+      </div>
+    }
+  </div>
+
+  <!-- E5 : courbe de réponse, sous les curseurs. -->
+  <figure class="curve">
+    <figcaption>Courbe de réponse (20 Hz – 20 kHz, ±12 dB)</figcaption>
+    @if (contextReady()) {
+      <canvas #curve role="img" aria-label="Courbe de réponse de l'égaliseur"></canvas>
+    } @else {
+      <p class="note">La courbe s'affiche après le premier clic dans l'application.</p>
+    }
+  </figure>
+
+  <!-- E3 : gain de sortie et balance gauche/droite. -->
+  <div class="outputs">
+    <div class="output">
+      <span>Preamp : {{ dbText(eq.preamp()) }}</span>
+      <app-eq-slider label="Gain de sortie (preamp)" [vertical]="false"
+        [value]="eq.preamp()" (valueChange)="eq.setPreamp($event)"
+        [valueText]="dbText(eq.preamp())" [disabled]="!eq.enabled()" />
+    </div>
+    <div class="output">
+      <span>Balance : {{ balanceText(eq.balance()) }}</span>
+      <app-eq-slider label="Balance gauche/droite" [vertical]="false"
+        [min]="-1" [max]="1" [step]="0.1"
+        [value]="eq.balance()" (valueChange)="eq.setBalance($event)"
+        [valueText]="balanceText(eq.balance())" />
+    </div>
+  </div>
+</div>

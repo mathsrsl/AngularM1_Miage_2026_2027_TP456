@@ -1,0 +1,44 @@
+.visualizer {
+  display: grid;
+  gap: 0.6rem;
+}
+
+figure {
+  margin: 0;
+}
+
+figcaption {
+  margin-bottom: 0.25rem;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  background: #0d2b23;
+  border-radius: 8px;
+}
+
+.waveform canvas {
+  height: 72px;
+  cursor: pointer;
+}
+
+.live {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.live canvas { height: 90px; }
+
+.note {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+@media (max-width: 640px) {
+  .live { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,103 @@
+<section class="playlist-page">
+  <a routerLink="/playlists">← Mes playlists</a>
+
+  @if (loading()) {
+    <p>Chargement…</p>
+  }
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  @if (playlist(); as playlist) {
+    <header class="card">
+      <h1>{{ playlist.name }}</h1>
+      <p class="meta">
+        {{ playlist.visibility === 'public' ? 'Publique' : 'Privée' }} ·
+        {{ playlist.trackCount }} morceau(x)
+        @if (playlist.owner && !isOwner()) {
+          · par <a [routerLink]="['/users', playlist.owner.id]">{{ playlist.owner.name }}</a>
+        }
+      </p>
+      @if (playlist.description) {
+        <p>{{ playlist.description }}</p>
+      }
+
+      <div class="play-actions">
+        <button type="button" (click)="play(false)" [disabled]="!playableTracks().length">▶ Lire la playlist</button>
+        <button type="button" (click)="play(true)" [disabled]="!playableTracks().length">🔀 Lire en aléatoire</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>Morceaux</h2>
+      @if (isOwner()) {
+        <p class="hint">Glissez un morceau par la poignée ⠿ pour changer l'ordre.</p>
+      }
+
+      <ol class="tracks" cdkDropList [cdkDropListDisabled]="!isOwner()" (cdkDropListDropped)="onDrop($event)">
+        @for (item of playlist.tracks; track $index) {
+          <li cdkDrag [class.unavailable]="!item.available">
+            @if (isOwner()) {
+              <span class="handle" cdkDragHandle aria-hidden="true" title="Glisser pour réordonner">⠿</span>
+            }
+            @if (item.track; as track) {
+              <span class="title">{{ track.title }}</span>
+              <button type="button" class="small" (click)="player.play(track)"
+                [attr.aria-label]="'Lire ' + track.title">▶</button>
+            } @else {
+              <span class="title">Morceau indisponible</span>
+            }
+            @if (isOwner()) {
+              <button type="button" class="text-button" (click)="remove(item)">Retirer</button>
+            }
+          </li>
+        } @empty {
+          <li class="empty">Cette playlist est vide. Ajoutez des morceaux avec le bouton ＋♫ d'une piste.</li>
+        }
+      </ol>
+    </section>
+
+    @if (isOwner()) {
+      <form class="card" [formGroup]="form" (ngSubmit)="save()">
+        <h2>Modifier la playlist</h2>
+        <label>
+          Nom
+          <input formControlName="name" maxlength="60" />
+        </label>
+        @if (form.controls.name.touched && (form.controls.name.errors || !form.controls.name.value.trim())) {
+          <p class="error">Le nom doit contenir de 1 à 60 caractères.</p>
+        }
+        <label>
+          Description ({{ form.controls.description.value.length }}/500)
+          <textarea formControlName="description" rows="2"></textarea>
+        </label>
+        @if (form.controls.description.errors?.['maxlength']) {
+          <p class="error">La description ne doit pas dépasser 500 caractères.</p>
+        }
+        <label>
+          Visibilité
+          <select formControlName="visibility">
+            <option value="private">Privée</option>
+            <option value="public">Publique (visible sur mon profil)</option>
+          </select>
+        </label>
+        <div class="form-actions">
+          <button type="submit" [disabled]="saving()">
+            @if (saving()) { Enregistrement… } @else { Enregistrer }
+          </button>
+          <button type="button" class="danger" (click)="confirmDelete.set(true)">Supprimer la playlist</button>
+        </div>
+        @if (saveError()) {
+          <p class="error">{{ saveError() }}</p>
+        }
+      </form>
+    }
+
+    @if (confirmDelete()) {
+      <app-confirm-dialog title="Supprimer la playlist"
+        [message]="'Supprimer « ' + playlist.name + ' » ? Les morceaux eux-mêmes ne sont pas supprimés.'"
+        confirmLabel="Supprimer"
+        (confirmed)="deletePlaylist()" (cancelled)="confirmDelete.set(false)" />
+    }
+  }
+</section>

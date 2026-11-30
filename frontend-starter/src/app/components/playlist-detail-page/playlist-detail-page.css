@@ -1,0 +1,76 @@
+:host { display: block; max-width: 760px; margin: 0 auto; }
+
+.playlist-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.meta, .hint {
+  color: #61756f;
+}
+
+.play-actions, .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.tracks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tracks li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem;
+  background: white;
+  border-bottom: 1px solid #e1ebe7;
+}
+
+/* §5.2 : un morceau devenu inaccessible apparaît grisé. */
+.tracks li.unavailable {
+  color: #9aa8a3;
+  font-style: italic;
+}
+
+.title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handle { cursor: grab; }
+
+.small {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.text-button {
+  padding: 0.2rem 0.4rem;
+  color: #a33;
+  background: none;
+}
+
+.danger { background: #a33; }
+
+textarea, select {
+  padding: 0.75rem;
+  border: 1px solid #b8cbc5;
+  border-radius: 8px;
+  font: inherit;
+}
+
+/* Styles du glisser-déposer CDK. */
+.cdk-drag-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 8px 25px #17312a26;
+}
+
+.cdk-drag-placeholder { opacity: 0.3; }
+.cdk-drop-list-dragging .cdk-drag { transition: transform 200ms ease; }
