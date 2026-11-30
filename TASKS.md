@@ -71,7 +71,7 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 
 - [ ] [Maintenance] Découper `backend/src/app.js` en modules par domaine sans changer les routes, leur contrat ni leur comportement. Prévoir ce découpage avant d'ajouter les routes de recherche S2–S7.
 - [ ] Amélioration de l'UI (et UX ?)
-- [ ] Peupler la base avec des centaines (milliers ?) de pistes (automatisé) pour tester la recherche et les performances (demande du TP4)
+- [x] Peupler la base avec des centaines (milliers ?) de pistes (automatisé) pour tester la recherche et les performances (demande du TP4)
 - [ ] Enlever toute référence au nom du projet initial (Guitard Practice Cloud) + remplacer par le nom du projet final (le trouver)
   - [ ] Mettre à jour le README.md
   - [ ] Enregistrer et héberger la vidéo de démo. Ne pas oublier d'ajouter le lien dans le README.md.
