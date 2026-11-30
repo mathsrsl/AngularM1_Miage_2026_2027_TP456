@@ -47,6 +47,38 @@ describe('TrackService', () => {
     req.flush(null, { status: 204, statusText: 'No Content' });
   });
 
+  it('audio() lit la piste sous forme de blob', () => {
+    service.audio('track-123').subscribe();
+
+    const req = httpTesting.expectOne('/api/tracks/track-123/audio');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['audio']));
+  });
+
+  it('cover() lit la pochette sous forme de blob', () => {
+    service.cover('track-123').subscribe();
+
+    const req = httpTesting.expectOne('/api/tracks/track-123/cover');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['image'], { type: 'image/png' }));
+  });
+
+  it('download() demande le fichier original et conserve les en-têtes HTTP', () => {
+    service.download('track-123').subscribe((response) => {
+      expect(response.headers.get('Content-Disposition')).toContain('attachment');
+      expect(response.body).toBeInstanceOf(Blob);
+    });
+
+    const req = httpTesting.expectOne('/api/tracks/track-123/download');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['audio']), {
+      headers: { 'Content-Disposition': 'attachment; filename="original.mp3"' },
+    });
+  });
+
   it('upload() transmet les métadonnées et fichiers dans FormData avec progression', () => {
     const audio = new File(['audio'], 'blues.mp3', { type: 'audio/mpeg' });
     const cover = new File(['cover'], 'cover.png', { type: 'image/png' });

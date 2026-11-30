@@ -290,3 +290,47 @@ test("la suppression du compte exige le mot de passe (400 sans interroger MongoD
     assert.equal(response.status, 400);
   }
 });
+
+test("l'inscription refuse les champs invalides avant toute requête MongoDB", async () => {
+  for (const body of [
+    {},
+    { name: "Alice", email: "", password: "mot-de-passe" },
+    { name: "Alice", email: "alice@example.com", password: "court" },
+  ]) {
+    const response = await fetch(`${base}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 400);
+  }
+});
+
+test("le changement de mot de passe refuse les corps invalides sans consulter MongoDB", async () => {
+  for (const body of [
+    {},
+    { currentPassword: "", newPassword: "nouveau-test" },
+    { currentPassword: "ancien", newPassword: "court" },
+    { currentPassword: 12, newPassword: "nouveau-test" },
+  ]) {
+    const response = await fetch(`${base}/api/users/me/password`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${testToken()}` },
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 400);
+  }
+});
+
+test("l'upload, la lecture audio et le téléchargement exigent un token", async () => {
+  const id = new mongoose.Types.ObjectId();
+  const requests = [
+    ["POST", "/api/tracks"],
+    ["GET", `/api/tracks/${id}/audio`],
+    ["GET", `/api/tracks/${id}/download`],
+  ];
+  for (const [method, url] of requests) {
+    const response = await fetch(base + url, { method });
+    assert.equal(response.status, 401, `${method} ${url}`);
+  }
+});

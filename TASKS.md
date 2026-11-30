@@ -55,16 +55,16 @@ Les identifiants entre crochets renvoient à `SPECIFICATIONS/V1_SPECIFICATIONS.m
 
 ## Tests et finitions
 
-- [ ] [U6–U10, §8] Ajouter les tests backend de validation, authentification, confidentialité, changement de mot de passe et suppression de compte.
-- [ ] [F3, F5, F7, F10, §8] Ajouter les tests backend d'upload, nettoyage, lecture Range, droits audio/téléchargement et pistes récentes.
+- [x] [U6–U10, §8] Ajouter les tests backend de validation, authentification, confidentialité, changement de mot de passe et suppression de compte.
+- [x] [F3, F5, F7, F10, §8] Ajouter les tests backend d'upload, nettoyage, lecture Range, droits audio/téléchargement et pistes récentes.
 - [ ] [P1–P6, §8] Ajouter les tests backend des invitations, partages, droits, révocations immédiates et suppressions d'amitié.
 - [ ] [S2–S7, §8] Ajouter les tests backend d'Atlas Search, indexation via vue publique, suggestions, recherche personnelle et repli MongoDB simulé.
 - [x] [PL1–PL5, §8] Ajouter les tests backend des playlists, doublons et pistes devenues indisponibles.
-- [ ] [U6–U10, F4–F10, P1–P6, §8] Ajouter les tests Angular des services, validations, formulaires, confirmations et composants concernés. (U10, PL faits)
+- [ ] [U6–U10, F4–F10, P1–P6, §8] Ajouter les tests Angular des services, validations, formulaires, confirmations et composants concernés. (U6–U10, F4, F5, F7, F9 et F10 couverts ; P1–P6 hors périmètre, F6/F8 à voir)
 - [ ] [S1–S7, §8] Ajouter les tests Angular de suggestions avec debounce, résultats, URL, filtres, mode simplifié et séparation public/personnel.
 - [x] [L1–L6, E1–E6, §8] Ajouter les tests du lecteur, de la file, des répétitions, de l'égaliseur et des préréglages.
-- [ ] [§8] Exécuter les suites backend et frontend, puis le build Angular ; corriger les échecs.
-- [ ] [§1.4, §2.5, §3.4, §4.6, §8] Vérifier les critères d'acceptation V1.
+- [x] [§8] Exécuter les suites backend et frontend, puis le build Angular ; corriger les échecs.
+- [ ] [§1.4, §2.5, §3.4, §4.6, §8] Vérifier les critères d'acceptation V1. (§1.4 et §2.5 audités ; couverture partielle documentée ; §3.4 et §4.6 non vérifiés)
 - [ ] [Livrables §8] Rédiger `REPORT.md` avec fonctionnalités livrées, choix techniques et résultats observés des tests.
 
 ## Autres
